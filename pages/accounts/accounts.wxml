@@ -45,28 +45,40 @@
           </view>
         </view>
         <view class="group-items" wx:if="{{item.expanded && item.items.length}}">
-          <view
-            class="group-item"
-            wx:for="{{item.items}}"
-            wx:for-item="sub"
-            wx:key="id"
-            data-id="{{sub.id}}"
-            data-name="{{sub.name}}"
-            bindtap="onOpenAccount"
-          >
+          <view class="swipe-row" wx:for="{{item.items}}" wx:for-item="sub" wx:key="id">
+            <view class="swipe-actions" wx:if="{{!editing}}">
+              <view class="swipe-btn swipe-edit" data-id="{{sub.id}}" catchtap="onSwipeEdit">编辑</view>
+              <view
+                class="swipe-btn swipe-delete"
+                data-id="{{sub.id}}"
+                data-name="{{sub.name}}"
+                catchtap="onSwipeDelete"
+              >删除</view>
+            </view>
             <view
-              class="sub-del {{editing ? 'show' : ''}}"
-              wx:if="{{editing}}"
+              class="group-item swipe-front {{sub.swiping ? 'swiping' : ''}}"
+              style="transform: translateX({{sub.offsetX || 0}}px)"
               data-id="{{sub.id}}"
               data-name="{{sub.name}}"
-              catchtap="onRemoveAccount"
-            >−</view>
-            <view class="sub-icon" style="background:{{sub.color}}">{{sub.icon}}</view>
-            <text class="sub-name">{{sub.name}}<text class="fav" wx:if="{{sub.favorite}}">常用</text></text>
-            <text class="sub-balance {{editing ? 'shift' : ''}}">{{sub.balanceText}}</text>
-            <view class="sub-actions" wx:if="{{editing}}">
-              <view class="sub-act" data-id="{{sub.id}}" catchtap="onEditAccount">✎</view>
-              <view class="sub-act" data-id="{{sub.id}}" catchtap="onSortAccount">≡</view>
+              bindtouchstart="onSwipeStart"
+              bindtouchmove="onSwipeMove"
+              bindtouchend="onSwipeEnd"
+              bindtap="onOpenAccount"
+            >
+              <view
+                class="sub-del {{editing ? 'show' : ''}}"
+                wx:if="{{editing}}"
+                data-id="{{sub.id}}"
+                data-name="{{sub.name}}"
+                catchtap="onRemoveAccount"
+              >−</view>
+              <view class="sub-icon" style="background:{{sub.color}}">{{sub.icon}}</view>
+              <text class="sub-name">{{sub.name}}<text class="fav" wx:if="{{sub.favorite}}">常用</text></text>
+              <text class="sub-balance {{editing ? 'shift' : ''}}">{{sub.balanceText}}</text>
+              <view class="sub-actions" wx:if="{{editing}}">
+                <view class="sub-act" data-id="{{sub.id}}" catchtap="onEditAccount">✎</view>
+                <view class="sub-act" data-id="{{sub.id}}" catchtap="onSortAccount">≡</view>
+              </view>
             </view>
           </view>
         </view>

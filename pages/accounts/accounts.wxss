@@ -86,7 +86,27 @@
 .group-arrow { margin-left: 14rpx; font-size: 28rpx; color: #a2a9b6; transition: transform 0.2s; }
 .group-arrow.up { transform: rotate(180deg); }
 .group-items { border-top: 2rpx solid var(--line); padding: 0 28rpx; }
-.group-item { display: flex; align-items: center; padding: 18rpx 0; }
+
+/* 左滑操作 */
+.swipe-row { position: relative; overflow: hidden; }
+.swipe-actions {
+  position: absolute; top: 0; right: 0; bottom: 0;
+  display: flex; align-items: stretch;
+}
+.swipe-btn {
+  width: 150rpx; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  color: #ffffff; font-size: 28rpx; font-weight: 500;
+}
+.swipe-edit { background: #ffa45c; }
+.swipe-delete { background: #e5484d; }
+.group-item {
+  position: relative; z-index: 1;
+  display: flex; align-items: center; padding: 18rpx 0;
+  background: #ffffff;
+  transition: transform 0.2s ease;
+}
+.group-item.swiping { transition: none; }
 .sub-icon {
   width: 48rpx; height: 48rpx; border-radius: 50%; margin-right: 16rpx;
   color: #ffffff; font-size: 22rpx;
