@@ -5,20 +5,47 @@
       <view class="nav-btn" bindtap="onAdd">＋</view>
     </view>
   </view>
+
   <view class="content">
-    <view class="plan-card card" wx:for="{{plans}}" wx:key="id">
-      <view class="plan-head">
-        <view class="plan-icon" style="background:{{item.color}}">◎</view>
-        <text class="plan-name">{{item.name}}</text>
-        <text class="plan-percent">{{item.percent}}%</text>
-      </view>
-      <view class="bar-bg"><view class="bar-fill" style="width:{{item.percent}}%;background:{{item.color}}"></view></view>
-      <view class="plan-meta">
-        <text>已存 {{item.savedText}}</text>
-        <text>目标 {{item.targetText}}</text>
+    <view class="stat-grid">
+      <view
+        class="stat-card"
+        wx:for="{{stats}}"
+        wx:key="key"
+        data-key="{{item.key}}"
+        bindtap="onCardTap"
+      >
+        <view class="stat-top">
+          <view class="stat-dot" style="background:{{item.color}}"></view>
+          <text class="stat-name">{{item.name}}</text>
+          <text class="stat-count">{{item.count}}</text>
+        </view>
+        <view class="stat-sub" wx:if="{{item.totalText}}">待付 {{item.totalText}}</view>
       </view>
     </view>
-    <view class="tip">规划你的每一笔积蓄，让目标更近一步</view>
+
+    <view class="section-head">
+      <text class="section-title">{{sectionTitle}}</text>
+      <text class="section-count" wx:if="{{visiblePlans.length}}">{{visiblePlans.length}} 项</text>
+    </view>
+
+    <view class="plan-list" wx:if="{{visiblePlans.length}}">
+      <view class="plan-row {{p.done ? 'is-done' : ''}}" wx:for="{{visiblePlans}}" wx:for-item="p" wx:key="id" data-id="{{p.id}}" bindtap="onPlanTap">
+        <view class="plan-check" data-id="{{p.id}}" catchtap="onToggleDone">{{p.done ? '✓' : ''}}</view>
+        <view class="plan-info">
+          <view class="plan-desc {{p.done ? 'done' : ''}}">{{p.desc}}</view>
+          <view class="plan-meta">
+            <text class="plan-kind {{p.kind}}">{{p.kind === 'income' ? '应收' : '应付'}}</text>
+            <text class="plan-time">{{p.remindDate}} {{p.remindTime}}</text>
+          </view>
+        </view>
+        <text class="plan-amount" wx:if="{{p.amountText}}">{{p.kind === 'income' ? '+' : '-'}}{{p.amountText}}</text>
+      </view>
+    </view>
+    <view class="empty" wx:else>
+      <text>暂无计划，点击右上角 ＋ 添加</text>
+    </view>
   </view>
+
   <view class="tabbar-placeholder"></view>
 </view>

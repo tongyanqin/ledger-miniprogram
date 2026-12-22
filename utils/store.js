@@ -3,6 +3,7 @@
 
 const RECORDS_KEY = 'mini-ledger-records-v2';
 const ACCOUNT_ITEMS_KEY = 'mini-ledger-account-items-v3';
+const PLANS_KEY = 'mini-ledger-plans-v1';
 const SEEDED_KEY = 'mini-ledger-seeded-v2';
 
 const TYPES = ['expense', 'income', 'transfer', 'loan'];
@@ -94,6 +95,9 @@ function createLocalRecordStore() {
         }
         if (!Array.isArray(wx.getStorageSync(ACCOUNT_ITEMS_KEY))) {
           writeAccountItems(buildDemoAccountItems());
+        }
+        if (!Array.isArray(wx.getStorageSync(PLANS_KEY))) {
+          writePlans(buildDemoPlans());
         }
         return { data: true, error: null };
       });
@@ -231,6 +235,119 @@ function createLocalRecordStore() {
         writeAccountItems(items);
         return { data: target, error: null };
       });
+    },
+
+    // ---------- 计划（待办） ----------
+    listPlans() {
+      return safely(() => ({ data: readPlans(), error: null }));
+    },
+
+    getPlan(id) {
+      return safely(() => {
+        const target = readPlans().filter(item => item.id === String(id))[0] || null;
+        return { data: target, error: null };
+      });
+    },
+
+    createPlan(payload) {
+      return safely(() => {
+        const src = isPlainObject(payload) ? payload : {};
+        const desc = normalizeText(src.desc, 100);
+        if (!desc) return { data: null, error: { code: 'INVALID_DESC', message: '请输入待办描述' } };
+        const now = Date.now();
+        const plan = {
+          id: createId(now),
+          desc,
+          kind: src.kind === 'income' ? 'income' : 'expense', // expense=应付, income=应收
+          amount: src.amount === '' || src.amount == null ? null : normalizeAmount(src.amount),
+          remind: !!src.remind,
+          remindDate: normalizeDate(src.remindDate),
+          remindTime: typeof src.remindTime === 'string' && /^\d{2}:\d{2}$/.test(src.remindTime) ? src.remindTime : nowTimeText(),
+          done: false,
+          createdAt: now,
+          updatedAt: now
+        };
+        const plans = readPlans();
+        plans.unshift(plan);
+        writePlans(plans);
+        return { data: plan, error: null };
+      });
+    },
+
+    updatePlan(id, patch) {
+      if (isInvalidId(id)) return Promise.resolve({ data: null, error: { code: 'INVALID_ID', message: '缺少计划 id' } });
+      return safely(() => {
+        const plans = readPlans();
+        const index = plans.findIndex(item => item.id === String(id));
+        if (index === -1) return { data: null, error: { code: 'NOT_FOUND', message: '计划不存在' } };
+        const src = isPlainObject(patch) ? patch : {};
+        const next = Object.assign({}, plans[index]);
+        if (Object.prototype.hasOwnProperty.call(src, 'desc')) {
+          const desc = normalizeText(src.desc, 100);
+          if (!desc) return { data: null, error: { code: 'INVALID_DESC', message: '请输入待办描述' } };
+          next.desc = desc;
+        }
+        if (Object.prototype.hasOwnProperty.call(src, 'kind')) next.kind = src.kind === 'income' ? 'income' : 'expense';
+        if (Object.prototype.hasOwnProperty.call(src, 'amount')) {
+          next.amount = src.amount === '' || src.amount == null ? null : normalizeAmount(src.amount);
+        }
+        if (Object.prototype.hasOwnProperty.call(src, 'remind')) next.remind = !!src.remind;
+        if (Object.prototype.hasOwnProperty.call(src, 'remindDate')) next.remindDate = normalizeDate(src.remindDate);
+        if (Object.prototype.hasOwnProperty.call(src, 'remindTime') && /^\d{2}:\d{2}$/.test(src.remindTime)) next.remindTime = src.remindTime;
+        if (Object.prototype.hasOwnProperty.call(src, 'done')) next.done = !!src.done;
+        next.updatedAt = Date.now();
+        plans[index] = next;
+        writePlans(plans);
+        return { data: next, error: null };
+      });
+    },
+
+    removePlan(id) {
+      if (isInvalidId(id)) return Promise.resolve({ data: null, error: { code: 'INVALID_ID', message: '缺少计划 id' } });
+      return safely(() => {
+        const plans = readPlans();
+        const filtered = plans.filter(item => item.id !== String(id));
+        if (filtered.length === plans.length) return { data: null, error: { code: 'NOT_FOUND', message: '计划不存在' } };
+        writePlans(filtered);
+        return { data: { removed: 1 }, error: null };
+      });
+    },
+
+    // 按时间范围统计未完成的计划：今天 / 近7天 / 近30天 / 今年
+    // 每项返回 { count, totalText }，金额为应付合计（分）
+    getPlanSummary() {
+      return safely(() => {
+        const plans = readPlans().filter(p => !p.done);
+        const now = new Date();
+        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const dayMs = 24 * 60 * 60 * 1000;
+        const ranges = [
+          [today.getTime(), today.getTime() + dayMs],
+          [today.getTime(), today.getTime() + 7 * dayMs],
+          [today.getTime(), today.getTime() + 30 * dayMs],
+          [new Date(now.getFullYear(), 0, 1).getTime(), new Date(now.getFullYear() + 1, 0, 1).getTime()]
+        ];
+        const sum = range => {
+          const inRange = plans.filter(p => {
+            const t = dateTimeToMs(p.remindDate, p.remindTime);
+            return t >= range[0] && t < range[1];
+          });
+          const expense = inRange.filter(p => p.kind === 'expense').reduce((s, p) => s + (p.amount || 0), 0);
+          return {
+            count: inRange.length,
+            totalText: expense > 0 ? (expense / 100).toFixed(2) : ''
+          };
+        };
+        return {
+          data: {
+            today: sum(ranges[0]),
+            week: sum(ranges[1]),
+            month: sum(ranges[2]),
+            year: sum(ranges[3])
+          },
+          error: null
+        };
+      });
     }
   };
 }
@@ -311,6 +428,25 @@ function readAccountItems() {
 
 function writeAccountItems(items) {
   wx.setStorageSync(ACCOUNT_ITEMS_KEY, items);
+}
+
+function readPlans() {
+  const value = wx.getStorageSync(PLANS_KEY);
+  return Array.isArray(value) ? value : [];
+}
+
+function writePlans(plans) {
+  wx.setStorageSync(PLANS_KEY, plans);
+}
+
+// 将 remindDate + remindTime 转成毫秒时间戳用于范围统计
+function dateTimeToMs(dateText, timeText) {
+  const parts = typeof dateText === 'string' ? dateText.split('-') : [];
+  const tp = typeof timeText === 'string' ? timeText.split(':') : [];
+  const y = Number(parts[0]), m = Number(parts[1]), d = Number(parts[2]);
+  const hh = Number(tp[0]) || 0, mm = Number(tp[1]) || 0;
+  if (!y || !m || !d) return 0;
+  return new Date(y, m - 1, d, hh, mm).getTime();
 }
 
 function isValidRecord(item) {
@@ -495,6 +631,28 @@ function buildDemoAccountItems() {
       favorite: !!row[4], order: counters[groupId]++, createdAt: now - index * 1000
     };
   });
+}
+
+// 演示计划：日期相对今天生成，保证统计卡片始终有内容
+function buildDemoPlans() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const mk = (dayOffset, desc, kind, cents, hhmm) => {
+    const dt = new Date(now.getFullYear(), now.getMonth(), now.getDate() + dayOffset);
+    const date = [dt.getFullYear(), pad(dt.getMonth() + 1), pad(dt.getDate())].join('-');
+    const created = now.getTime();
+    return {
+      id: 'demo-plan-' + dayOffset + '-' + desc.length,
+      desc, kind, amount: cents, remind: true,
+      remindDate: date, remindTime: hhmm,
+      done: false, createdAt: created, updatedAt: created
+    };
+  };
+  return [
+    mk(3, '信用卡还款', 'expense', 5000085, '10:00'),
+    mk(20, '花呗还款', 'expense', 4925, '09:00'),
+    mk(60, '车辆保险续费', 'expense', 15000, '12:00')
+  ];
 }
 
 module.exports = {

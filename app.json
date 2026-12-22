@@ -8,7 +8,8 @@
     "pages/add-record/add-record",
     "pages/account-type/account-type",
     "pages/account-edit/account-edit",
-    "pages/account-detail/account-detail"
+    "pages/account-detail/account-detail",
+    "pages/add-plan/add-plan"
   ],
   "window": {
     "navigationStyle": "custom",
