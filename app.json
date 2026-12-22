@@ -9,7 +9,8 @@
     "pages/account-type/account-type",
     "pages/account-edit/account-edit",
     "pages/account-detail/account-detail",
-    "pages/add-plan/add-plan"
+    "pages/add-plan/add-plan",
+    "pages/services/services"
   ],
   "window": {
     "navigationStyle": "custom",

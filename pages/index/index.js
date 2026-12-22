@@ -208,6 +208,8 @@ Page({
       this.openAdd();
     } else if (key === 'detail' || key === 'calendar') {
       wx.switchTab({ url: '/pages/reports/reports' });
+    } else if (key === 'all') {
+      wx.navigateTo({ url: '/pages/services/services' });
     } else {
       wx.showToast({ title: '更多功能敬请期待', icon: 'none' });
     }
