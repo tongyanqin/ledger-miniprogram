@@ -1,0 +1,142 @@
+<view class="page">
+  <view class="hero" style="padding-top:{{statusBarHeight}}px">
+    <view class="hero-top">
+      <view class="book-name" bindtap="onHeaderAction" data-action="more">
+        <text>日常账本</text><text class="caret">▾</text>
+      </view>
+      <view class="hero-actions">
+        <view class="hbtn save-btn" bindtap="onHeaderAction" data-action="save">省</view>
+        <view class="hbtn" bindtap="onHeaderAction" data-action="theme">◈</view>
+        <view class="hbtn" bindtap="onHeaderAction" data-action="search">⌕</view>
+        <view class="hbtn" bindtap="onHeaderAction" data-action="more">···</view>
+      </view>
+    </view>
+
+    <view class="hero-summary">
+      <text class="hero-label">本月支出</text>
+      <view class="hero-amount"><text>{{expenseText}}</text></view>
+      <view class="hero-meta">
+        <text>本月收入 {{incomeText}}</text>
+        <text class="hero-divider">|</text>
+        <text class="hero-warn">{{budgetText}}</text>
+      </view>
+    </view>
+
+    <view class="snowflake snow-1"></view>
+    <view class="snowflake snow-2"></view>
+    <view class="snowflake snow-3"></view>
+    <view class="snowflake snow-4"></view>
+    <view class="snowman">
+      <view class="snowman-head"></view>
+      <view class="snowman-body"></view>
+      <view class="snowman-scarf"></view>
+    </view>
+  </view>
+
+  <view class="shortcut-card card">
+    <view
+      class="shortcut"
+      wx:for="{{shortcuts}}"
+      wx:key="key"
+      data-key="{{item.key}}"
+      bindtap="onShortcut"
+    >
+      <view class="shortcut-icon" style="background:{{item.color}}">
+        <text>{{item.symbol}}</text>
+      </view>
+      <text class="shortcut-label">{{item.label}}</text>
+    </view>
+  </view>
+
+  <view class="calendar-card card" wx:if="{{viewState === 'ready'}}">
+    <view class="calendar-head">
+      <text class="calendar-title">{{monthLabel}}</text>
+      <view class="month-switch">
+        <view class="month-arrow" bindtap="prevMonth">‹</view>
+        <view class="month-arrow" bindtap="nextMonth">›</view>
+      </view>
+    </view>
+
+    <view class="week-row">
+      <text wx:for="{{weekLabels}}" wx:key="*this">{{item}}</text>
+    </view>
+
+    <view class="day-grid">
+      <view
+        class="day-cell {{item.dim ? 'dim' : ''}} {{item.isToday ? 'today' : ''}}"
+        wx:for="{{calendarDays}}"
+        wx:key="key"
+        data-date="{{item.dateStr}}"
+        bindtap="onDayTap"
+      >
+        <view class="day-number">{{item.isToday ? '今' : item.day}}</view>
+        <view class="day-amounts">
+          <text class="day-income" wx:if="{{item.incomeText}}">{{item.incomeText}}</text>
+          <text class="day-expense" wx:if="{{item.expenseText}}">{{item.expenseText}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view class="budget-card card" wx:if="{{viewState === 'ready'}}">
+    <view class="budget-head">
+      <text class="budget-title">支出月预算</text>
+      <text class="budget-over">{{budgetText}}</text>
+    </view>
+    <view class="budget-track">
+      <view class="budget-fill" style="width:{{budgetProgress}}%"></view>
+    </view>
+    <view class="budget-foot">
+      <text>总 {{budgetTotalText}}</text>
+      <text>已用 {{budgetUsedText}}</text>
+    </view>
+  </view>
+
+  <view class="flow-card card" wx:if="{{viewState === 'ready' && flowGroups.length}}">
+    <view class="flow-group" wx:for="{{flowGroups}}" wx:for-item="group" wx:key="key">
+      <view class="flow-date">
+        <text class="flow-date-text">{{group.dateText}}</text>
+        <text class="flow-summary">{{group.summaryText}}</text>
+      </view>
+      <view
+        class="flow-row"
+        wx:for="{{group.rows}}"
+        wx:for-item="row"
+        wx:key="id"
+        data-id="{{row.id}}"
+        bindtap="onRecordTap"
+      >
+        <view class="flow-icon" style="background:{{row.color}}">{{row.icon}}</view>
+        <view class="flow-main">
+          <view class="flow-title">{{row.title}}</view>
+          <view class="flow-meta">{{row.metaText}}</view>
+        </view>
+        <view class="flow-amount {{row.isIncome ? 'income' : ''}}">{{row.amountText}}</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="state-card card" wx:if="{{viewState === 'loading'}}">
+    <text class="muted">正在加载账本…</text>
+  </view>
+  <view class="state-card card" wx:elif="{{viewState === 'error'}}">
+    <text class="muted">{{errorMessage}}</text>
+    <button class="retry" size="mini" bindtap="handleRetry">重试</button>
+  </view>
+
+  <view class="promo" wx:if="{{promoVisible}}">
+    <view class="promo-close" bindtap="closePromo">×</view>
+    <view class="promo-tag">优惠券</view>
+    <view class="promo-value">50</view>
+    <view class="promo-text">大额优惠</view>
+  </view>
+
+  <view class="voice-bar">
+    <view class="voice-ai" bindtap="openAdd">AI</view>
+    <view class="voice-keyboard" bindtap="openAdd">⌗</view>
+    <view class="voice-center" bindtap="openAdd">长按语音记账</view>
+    <view class="voice-add" bindtap="openAdd">＋</view>
+  </view>
+
+  <view class="tabbar-placeholder"></view>
+</view>

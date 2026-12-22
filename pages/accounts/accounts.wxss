@@ -1,0 +1,118 @@
+.page { min-height: 100vh; background: #f4f6fb; }
+
+.header { background: #ffffff; }
+.nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 88rpx;
+  padding: 0 32rpx;
+}
+.title { font-size: 32rpx; font-weight: 600; color: var(--ink); }
+.nav-actions { display: flex; margin-right: 176rpx; align-items: center; }
+.nav-btn { font-size: 36rpx; color: #6b7280; margin-left: 24rpx; }
+.more-btn { letter-spacing: 2rpx; }
+.nav-done { font-size: 28rpx; color: var(--brand); font-weight: 500; }
+
+.content { padding: 24rpx 28rpx 0; }
+
+.net-card {
+  position: relative;
+  overflow: hidden;
+  padding: 36rpx 36rpx 40rpx;
+  border-radius: 28rpx;
+  background: linear-gradient(135deg, #ff9d5c 0%, #ff7a3d 48%, #f4621f 100%);
+  box-shadow: 0 12rpx 30rpx rgba(244, 98, 31, 0.28);
+}
+.net-top { display: flex; align-items: center; }
+.net-label { color: rgba(255, 255, 255, 0.9); font-size: 26rpx; }
+.eye { margin-left: 16rpx; font-size: 26rpx; color: rgba(255, 255, 255, 0.9); }
+.net-value {
+  margin-top: 14rpx;
+  color: #ffffff;
+  font-size: 64rpx;
+  font-weight: 600;
+  letter-spacing: -1rpx;
+  line-height: 1.1;
+}
+.net-meta {
+  display: flex;
+  align-items: center;
+  margin-top: 22rpx;
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 23rpx;
+}
+.net-divider { margin: 0 14rpx; opacity: 0.6; }
+
+.wallet { position: absolute; right: 30rpx; top: 40rpx; width: 150rpx; height: 110rpx; }
+.wallet-back {
+  position: absolute; right: 0; top: 0; width: 120rpx; height: 90rpx;
+  border-radius: 16rpx; background: rgba(255, 236, 200, 0.35); transform: rotate(12deg);
+}
+.wallet-front {
+  position: absolute; right: 20rpx; top: 14rpx; width: 120rpx; height: 90rpx;
+  border-radius: 16rpx; background: rgba(255, 246, 226, 0.55); transform: rotate(-6deg);
+}
+.wallet-front::after {
+  content: ''; position: absolute; right: 18rpx; top: 36rpx; width: 26rpx; height: 26rpx;
+  border-radius: 50%; background: rgba(244, 98, 31, 0.5);
+}
+
+.group-list { margin-top: 24rpx; }
+.group {
+  margin-bottom: 16rpx;
+  border-radius: 20rpx;
+  background: #ffffff;
+  box-shadow: 0 4rpx 16rpx rgba(30, 40, 70, 0.03);
+  overflow: hidden;
+}
+.group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 26rpx 28rpx;
+}
+.group-left { display: flex; align-items: center; }
+.group-icon {
+  width: 52rpx; height: 52rpx; border-radius: 14rpx;
+  color: #ffffff; font-size: 24rpx;
+  display: flex; align-items: center; justify-content: center;
+  margin-right: 18rpx;
+}
+.group-name { font-size: 28rpx; color: var(--ink); }
+.group-right { display: flex; align-items: center; }
+.group-total { font-size: 28rpx; font-weight: 500; color: var(--ink); }
+.group-total.negative { color: #e5484d; }
+.group-arrow { margin-left: 14rpx; font-size: 28rpx; color: #a2a9b6; transition: transform 0.2s; }
+.group-arrow.up { transform: rotate(180deg); }
+.group-items { border-top: 2rpx solid var(--line); padding: 0 28rpx; }
+.group-item { display: flex; align-items: center; padding: 18rpx 0; }
+.sub-icon {
+  width: 48rpx; height: 48rpx; border-radius: 50%; margin-right: 16rpx;
+  color: #ffffff; font-size: 22rpx;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.sub-name { flex: 1; font-size: 26rpx; color: #4a505c; }
+.fav {
+  display: inline-block; margin-left: 12rpx; padding: 2rpx 10rpx;
+  font-size: 18rpx; color: var(--brand); background: #fff1ea; border-radius: 8rpx;
+  vertical-align: middle;
+}
+.sub-balance { font-size: 26rpx; color: var(--ink); }
+.sub-balance.shift { margin-right: 8rpx; }
+.sub-del {
+  width: 40rpx; height: 40rpx; border-radius: 50%; margin-right: 12rpx;
+  background: #fdecec; color: #e5484d; font-size: 30rpx; line-height: 38rpx;
+  text-align: center; flex-shrink: 0;
+}
+.sub-actions { display: flex; align-items: center; margin-left: 8rpx; }
+.sub-act {
+  width: 52rpx; height: 52rpx; border-radius: 12rpx; margin-left: 8rpx;
+  background: #f4f6fb; color: #8b93a1; font-size: 30rpx;
+  display: flex; align-items: center; justify-content: center;
+}
+.group-empty { padding: 24rpx 28rpx; border-top: 2rpx solid var(--line); }
+.group-empty text { font-size: 24rpx; color: #a2a9b6; }
+
+.tabbar-placeholder { height: 140rpx; }

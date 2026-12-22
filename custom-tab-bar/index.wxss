@@ -1,0 +1,196 @@
+.tabbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 999;
+  height: 110rpx;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: #ffffff;
+  box-shadow: 0 -2rpx 20rpx rgba(30, 40, 70, 0.06);
+}
+
+.tabbar-inner {
+  display: flex;
+  align-items: center;
+  height: 110rpx;
+  padding: 0 12rpx;
+}
+
+.tab-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+
+.tab-text {
+  margin-top: 8rpx;
+  font-size: 22rpx;
+  color: #9aa0ac;
+  line-height: 1;
+}
+
+.tab-item.active .tab-text {
+  color: #ff6c39;
+}
+
+.tab-icon {
+  position: relative;
+  width: 40rpx;
+  height: 40rpx;
+  opacity: 0.55;
+}
+
+.tab-item.active .tab-icon {
+  opacity: 1;
+}
+
+.icon-wallet {
+  border: 4rpx solid #7b8494;
+  border-radius: 10rpx;
+}
+.tab-item.active .icon-wallet {
+  border-color: #ff6c39;
+}
+.icon-wallet::after {
+  content: '';
+  position: absolute;
+  right: 6rpx;
+  top: 12rpx;
+  width: 8rpx;
+  height: 8rpx;
+  border-radius: 50%;
+  background: #7b8494;
+}
+.tab-item.active .icon-wallet::after {
+  background: #ff6c39;
+}
+
+.icon-plan {
+  border: 4rpx solid #7b8494;
+  border-radius: 8rpx;
+}
+.tab-item.active .icon-plan {
+  border-color: #ff6c39;
+}
+.icon-plan::before,
+.icon-plan::after {
+  content: '';
+  position: absolute;
+  left: 8rpx;
+  width: 16rpx;
+  height: 3rpx;
+  background: #7b8494;
+}
+.icon-plan::before { top: 8rpx; }
+.icon-plan::after { top: 18rpx; }
+.tab-item.active .icon-plan::before,
+.tab-item.active .icon-plan::after {
+  background: #ff6c39;
+}
+
+.icon-chart {
+  border: 4rpx solid #7b8494;
+  border-radius: 50%;
+}
+.tab-item.active .icon-chart {
+  border-color: #ff6c39;
+}
+.icon-chart::after {
+  content: '';
+  position: absolute;
+  left: 8rpx;
+  top: 7rpx;
+  width: 14rpx;
+  height: 14rpx;
+  border-left: 3rpx solid #7b8494;
+  border-bottom: 3rpx solid #7b8494;
+}
+.tab-item.active .icon-chart::after {
+  border-color: #ff6c39;
+}
+
+.icon-home {
+  border: 4rpx solid #7b8494;
+  border-top: none;
+  border-radius: 0 0 4rpx 4rpx;
+  width: 36rpx;
+  height: 30rpx;
+  margin-top: 6rpx;
+}
+.tab-item.active .icon-home {
+  border-color: #ff6c39;
+  border-top-color: transparent;
+}
+.icon-home::before {
+  content: '';
+  position: absolute;
+  left: 1rpx;
+  top: -2rpx;
+  width: 26rpx;
+  height: 26rpx;
+  border-left: 4rpx solid #7b8494;
+  border-top: 4rpx solid #7b8494;
+  transform: rotate(45deg);
+}
+.tab-item.active .icon-home::before {
+  border-left-color: #ff6c39;
+  border-top-color: #ff6c39;
+}
+
+.icon-user {
+  border: 4rpx solid #7b8494;
+  border-radius: 50%;
+}
+.tab-item.active .icon-user {
+  border-color: #ff6c39;
+}
+.icon-user::after {
+  content: '';
+  position: absolute;
+  left: 7rpx;
+  top: 13rpx;
+  width: 18rpx;
+  height: 10rpx;
+  border-radius: 10rpx 10rpx 0 0;
+  background: #7b8494;
+}
+.tab-item.active .icon-user::after {
+  background: #ff6c39;
+}
+.dot {
+  position: absolute;
+  right: -2rpx;
+  top: -2rpx;
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 50%;
+  background: #ff4d4f;
+  border: 2rpx solid #ffffff;
+}
+
+.tab-add {
+  justify-content: flex-start;
+}
+.add-circle {
+  width: 96rpx;
+  height: 96rpx;
+  margin-top: -34rpx;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #ff8a4c 0%, #f1541c 100%);
+  box-shadow: 0 8rpx 20rpx rgba(241, 84, 28, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 6rpx solid #ffffff;
+}
+.add-plus {
+  color: #ffffff;
+  font-size: 56rpx;
+  font-weight: 300;
+  line-height: 1;
+  margin-top: -6rpx;
+}

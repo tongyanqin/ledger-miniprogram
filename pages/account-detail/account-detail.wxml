@@ -1,0 +1,72 @@
+<view class="page">
+  <view class="header" style="padding-top:{{statusBarHeight}}px">
+    <view class="nav-back" bindtap="onBack">‹</view>
+    <view class="title-wrap">
+      <view class="title">{{accountTitle || accountName}}</view>
+      <view class="subtitle" wx:if="{{subtitle}}">{{subtitle}}</view>
+    </view>
+    <view class="nav-more" bindtap="onMore">···</view>
+  </view>
+
+  <view class="content">
+    <view class="balance-card">
+      <view class="card-label">人民币余额</view>
+      <view class="card-balance">
+        <text>{{balanceText}}</text>
+        <text class="pencil" bindtap="onEdit">编辑</text>
+      </view>
+      <view class="card-meta">
+        <text>总流入 {{totalInText}}</text>
+        <text class="meta-divider">|</text>
+        <text>总流出 {{totalOutText}}</text>
+      </view>
+      <view class="chart">
+        <canvas type="2d" id="trendCanvas" class="trend-canvas"></canvas>
+        <view class="chart-labels">
+          <text wx:for="{{chartLabels}}" wx:key="*this">{{item}}</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="month-list" wx:if="{{months.length}}">
+      <view class="month-card" wx:for="{{months}}" wx:key="key">
+        <view class="month-head" data-index="{{index}}" bindtap="toggleMonth">
+          <view class="month-left">
+            <view class="month-name">{{item.month}}月<text class="month-year">{{item.year}}</text></view>
+            <view class="month-flow">
+              <text>流入 {{item.inText}}</text>
+              <text class="flow-gap">流出 {{item.outText}}</text>
+            </view>
+          </view>
+          <view class="month-right">
+            <view class="month-balance">{{item.balanceText}}</view>
+            <view class="month-balance-label">余额</view>
+          </view>
+          <text class="month-arrow {{item.expanded ? 'up' : ''}}">⌄</text>
+        </view>
+        <view class="rows" wx:if="{{item.expanded}}">
+          <view class="row" wx:for="{{item.rows}}" wx:for-item="row" wx:key="id">
+            <view class="row-icon" style="background:{{row.color}}">{{row.icon}}</view>
+            <view class="row-main">
+              <view class="row-title">{{row.title}}</view>
+              <view class="row-meta">{{row.timeText}} {{row.accountText}}</view>
+            </view>
+            <view class="row-right">
+              <view class="row-amount {{row.isIncome ? 'income' : ''}}">{{row.amountText}}</view>
+              <view class="row-balance">余额{{row.balanceText}}</view>
+            </view>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <view class="empty" wx:else>
+      <text>该账户暂无记账流水</text>
+      <text class="empty-tip">点下方「记一笔」开始记录</text>
+    </view>
+  </view>
+
+  <view class="footer">
+    <view class="add-btn" bindtap="onAddRecord"><text class="plus">＋</text> 记一笔</view>
+  </view>
+</view>

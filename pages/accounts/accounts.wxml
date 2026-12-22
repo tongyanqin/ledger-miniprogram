@@ -1,0 +1,81 @@
+<view class="page">
+  <view class="header" style="padding-top:{{statusBarHeight}}px">
+    <view class="nav">
+      <text class="title">账户</text>
+      <view class="nav-actions">
+        <block wx:if="{{editing}}">
+          <view class="nav-done" bindtap="onDone">完成</view>
+        </block>
+        <block wx:else>
+          <view class="nav-btn" bindtap="onAdd">＋</view>
+          <view class="nav-btn more-btn" bindtap="onManage">···</view>
+        </block>
+      </view>
+    </view>
+  </view>
+
+  <view class="content">
+    <view class="net-card">
+      <view class="net-top">
+        <text class="net-label">净资产</text>
+        <view class="eye" bindtap="toggleAmount">{{showAmount ? '◉' : '◎'}}</view>
+      </view>
+      <view class="net-value">{{showAmount ? netAssetText : '****'}}</view>
+      <view class="net-meta">
+        <text>总资产 {{showAmount ? totalAssetText : '****'}}</text>
+        <text class="net-divider">|</text>
+        <text>总负债 {{showAmount ? totalDebtText : '****'}}</text>
+      </view>
+      <view class="wallet">
+        <view class="wallet-back"></view>
+        <view class="wallet-front"></view>
+      </view>
+    </view>
+
+    <view class="group-list">
+      <view class="group" wx:for="{{groups}}" wx:key="id">
+        <view class="group-head" data-id="{{item.id}}" bindtap="toggleGroup">
+          <view class="group-left">
+            <view class="group-icon" style="background:{{item.color}}">{{item.icon}}</view>
+            <text class="group-name">{{item.name}} ({{item.count}})</text>
+          </view>
+          <view class="group-right">
+            <text class="group-total {{item.negative ? 'negative' : ''}}">{{item.totalText}}</text>
+            <text class="group-arrow {{item.expanded ? 'up' : ''}}">⌄</text>
+          </view>
+        </view>
+        <view class="group-items" wx:if="{{item.expanded && item.items.length}}">
+          <view
+            class="group-item"
+            wx:for="{{item.items}}"
+            wx:for-item="sub"
+            wx:key="id"
+            data-id="{{sub.id}}"
+            data-name="{{sub.name}}"
+            bindtap="onOpenAccount"
+          >
+            <view
+              class="sub-del {{editing ? 'show' : ''}}"
+              wx:if="{{editing}}"
+              data-id="{{sub.id}}"
+              data-name="{{sub.name}}"
+              catchtap="onRemoveAccount"
+            >−</view>
+            <view class="sub-icon" style="background:{{sub.color}}">{{sub.icon}}</view>
+            <text class="sub-name">{{sub.name}}<text class="fav" wx:if="{{sub.favorite}}">常用</text></text>
+            <text class="sub-balance {{editing ? 'shift' : ''}}">{{sub.balanceText}}</text>
+            <view class="sub-actions" wx:if="{{editing}}">
+              <view class="sub-act" data-id="{{sub.id}}" catchtap="onEditAccount">✎</view>
+              <view class="sub-act" data-id="{{sub.id}}" catchtap="onSortAccount">≡</view>
+            </view>
+          </view>
+        </view>
+        <view class="group-empty" wx:if="{{item.expanded && !item.items.length}}">
+          <text>暂无账户，点击右上角 ＋ 添加</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view class="tabbar-placeholder"></view>
+</view>

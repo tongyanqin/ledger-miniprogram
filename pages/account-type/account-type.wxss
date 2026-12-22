@@ -1,0 +1,38 @@
+.page { min-height: 100vh; background: #f4f6fb; }
+
+.header {
+  position: relative;
+  background: #ffffff;
+  height: 128rpx;
+  border-bottom: 2rpx solid var(--line);
+}
+.nav-back {
+  position: absolute; left: 24rpx; bottom: 14rpx;
+  width: 60rpx; height: 88rpx; line-height: 88rpx;
+  font-size: 52rpx; color: #4a505c;
+}
+.title {
+  position: absolute; left: 0; right: 0; bottom: 26rpx;
+  text-align: center; font-size: 32rpx; font-weight: 600; color: var(--ink);
+}
+
+.type-list { padding: 24rpx 26rpx; }
+.type-item {
+  display: flex;
+  align-items: center;
+  padding: 24rpx 26rpx;
+  margin-bottom: 14rpx;
+  background: #ffffff;
+  border-radius: 18rpx;
+  box-shadow: 0 3rpx 14rpx rgba(30, 40, 70, 0.03);
+}
+.type-icon {
+  width: 64rpx; height: 64rpx; border-radius: 50%;
+  color: #ffffff; font-size: 28rpx;
+  display: flex; align-items: center; justify-content: center;
+  margin-right: 22rpx; flex-shrink: 0;
+}
+.type-text { flex: 1; }
+.type-name { font-size: 30rpx; color: var(--ink); }
+.type-desc { margin-top: 6rpx; font-size: 22rpx; color: #a2a9b6; }
+.type-arrow { font-size: 40rpx; color: #c2c8d2; }

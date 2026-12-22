@@ -1,0 +1,54 @@
+<view class="page">
+  <view class="header" style="padding-top:{{statusBarHeight}}px">
+    <view class="nav">
+      <text class="title">我的</text>
+      <view class="nav-btn" bindtap="onItem" data-key="设置">⚙</view>
+    </view>
+  </view>
+
+  <view class="content">
+    <view class="profile card">
+      <view class="avatar">账</view>
+      <view class="profile-info">
+        <text class="profile-name">记账达人</text>
+        <text class="profile-desc">已记录 {{recordCount}} 笔账目</text>
+      </view>
+      <view class="profile-arrow">›</view>
+    </view>
+
+    <view class="stats card">
+      <view class="stat-col">
+        <text class="stat-label">累计收入</text>
+        <text class="stat-value income">+{{totalIncomeText}}</text>
+      </view>
+      <view class="stat-divider"></view>
+      <view class="stat-col">
+        <text class="stat-label">累计支出</text>
+        <text class="stat-value expense">-{{totalExpenseText}}</text>
+      </view>
+    </view>
+
+    <view class="menu card">
+      <view class="menu-item" bindtap="onItem" data-key="账本管理">
+        <view class="menu-icon" style="background:#fff0e8;color:#ff6c39">▤</view>
+        <text class="menu-label">账本管理</text><text class="menu-arrow">›</text>
+      </view>
+      <view class="menu-item" bindtap="onItem" data-key="分类管理">
+        <view class="menu-icon" style="background:#eaf6f1;color:#35b389">⊞</view>
+        <text class="menu-label">分类管理</text><text class="menu-arrow">›</text>
+      </view>
+      <view class="menu-item" bindtap="onItem" data-key="数据备份">
+        <view class="menu-icon" style="background:#eef1fc;color:#8e7cf0">⇩</view>
+        <text class="menu-label">数据备份</text><text class="menu-arrow">›</text>
+      </view>
+      <view class="menu-item" bindtap="onItem" data-key="clear">
+        <view class="menu-icon" style="background:#fef0f0;color:#e5484d">⌫</view>
+        <text class="menu-label">清空数据</text><text class="menu-arrow">›</text>
+      </view>
+    </view>
+
+    <view class="note">账目仅保存在本机，清除小程序数据后无法恢复</view>
+  </view>
+
+  <view class="tabbar-placeholder"></view>
+</view>

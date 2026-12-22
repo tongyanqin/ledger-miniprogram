@@ -1,0 +1,53 @@
+<view class="tabbar">
+  <view class="tabbar-inner">
+    <view
+      class="tab-item {{selected === 0 ? 'active' : ''}}"
+      data-path="/pages/accounts/accounts"
+      data-index="0"
+      bindtap="switchTab"
+    >
+      <view class="tab-icon icon-wallet {{selected === 0 ? 'active' : ''}}"></view>
+      <text class="tab-text">账户</text>
+    </view>
+
+    <view
+      class="tab-item {{selected === 1 ? 'active' : ''}}"
+      data-path="/pages/plan/plan"
+      data-index="1"
+      bindtap="switchTab"
+    >
+      <view class="tab-icon icon-plan {{selected === 1 ? 'active' : ''}}"></view>
+      <text class="tab-text">计划</text>
+    </view>
+
+    <view wx:if="{{selected === 2}}" class="tab-item tab-add" bindtap="goAdd">
+      <view class="add-circle"><text class="add-plus">+</text></view>
+    </view>
+    <view wx:else class="tab-item" bindtap="goHome">
+      <view class="tab-icon icon-home"></view>
+      <text class="tab-text">首页</text>
+    </view>
+
+    <view
+      class="tab-item {{selected === 3 ? 'active' : ''}}"
+      data-path="/pages/reports/reports"
+      data-index="3"
+      bindtap="switchTab"
+    >
+      <view class="tab-icon icon-chart {{selected === 3 ? 'active' : ''}}"></view>
+      <text class="tab-text">报表</text>
+    </view>
+
+    <view
+      class="tab-item {{selected === 4 ? 'active' : ''}}"
+      data-path="/pages/mine/mine"
+      data-index="4"
+      bindtap="switchTab"
+    >
+      <view class="tab-icon icon-user {{selected === 4 ? 'active' : ''}}">
+        <view class="dot" wx:if="{{hasDot}}"></view>
+      </view>
+      <text class="tab-text">我的</text>
+    </view>
+  </view>
+</view>

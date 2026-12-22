@@ -1,0 +1,46 @@
+page {
+  min-height: 100%;
+  background: #f4f6fb;
+  color: #20242e;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+  --brand: #ff6c39;
+  --brand-deep: #f1541c;
+  --income: #35b389;
+  --expense: #ff6c39;
+  --ink: #20242e;
+  --muted: #9aa0ac;
+  --line: #eef0f5;
+}
+
+view, text, button, input, textarea {
+  box-sizing: border-box;
+}
+
+button {
+  border-radius: 12rpx;
+}
+
+button::after {
+  border: none;
+}
+
+.card {
+  border-radius: 24rpx;
+  background: #ffffff;
+  box-shadow: 0 6rpx 24rpx rgba(30, 40, 70, 0.04);
+}
+
+.muted {
+  color: var(--muted);
+  font-size: 24rpx;
+}
+
+.tabbar-placeholder {
+  height: 130rpx;
+}
+
+.icon-mask {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}

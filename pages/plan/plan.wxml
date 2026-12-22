@@ -1,0 +1,24 @@
+<view class="page">
+  <view class="header" style="padding-top:{{statusBarHeight}}px">
+    <view class="nav">
+      <text class="title">计划</text>
+      <view class="nav-btn" bindtap="onAdd">＋</view>
+    </view>
+  </view>
+  <view class="content">
+    <view class="plan-card card" wx:for="{{plans}}" wx:key="id">
+      <view class="plan-head">
+        <view class="plan-icon" style="background:{{item.color}}">◎</view>
+        <text class="plan-name">{{item.name}}</text>
+        <text class="plan-percent">{{item.percent}}%</text>
+      </view>
+      <view class="bar-bg"><view class="bar-fill" style="width:{{item.percent}}%;background:{{item.color}}"></view></view>
+      <view class="plan-meta">
+        <text>已存 {{item.savedText}}</text>
+        <text>目标 {{item.targetText}}</text>
+      </view>
+    </view>
+    <view class="tip">规划你的每一笔积蓄，让目标更近一步</view>
+  </view>
+  <view class="tabbar-placeholder"></view>
+</view>

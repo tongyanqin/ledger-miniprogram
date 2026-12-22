@@ -1,0 +1,509 @@
+// 账本数据层：本地存储实现。金额以「分」为单位整数存储，展示时再转成元。
+// 页面只调用本模块暴露的方法，后续上云可直接替换实现。
+
+const RECORDS_KEY = 'mini-ledger-records-v2';
+const ACCOUNT_ITEMS_KEY = 'mini-ledger-account-items-v3';
+const SEEDED_KEY = 'mini-ledger-seeded-v2';
+
+const TYPES = ['expense', 'income', 'transfer', 'loan'];
+
+// 账户类型（新增账户时选择）
+const ACCOUNT_GROUPS = [
+  { id: 'cash', name: '现金', icon: '¥', color: '#5b8dee' },
+  { id: 'credit', name: '信用卡', icon: '卡', color: '#3fbf9f' },
+  { id: 'debit', name: '储蓄卡/借记卡', icon: '储', color: '#ef5b5b' },
+  { id: 'network', name: '网络账户', icon: '网', color: '#8e7cf0' },
+  { id: 'invest', name: '投资账户', icon: '投', color: '#4a90e2', desc: '证券账户、基金账户' },
+  { id: 'receivable', name: '应收/应付', icon: '收', color: '#f2a93b' },
+  { id: 'stored', name: '储值卡', icon: 'V', color: '#f0b429', desc: '购物卡、公交卡、饭卡' }
+];
+
+let idCounter = 0;
+
+function createLocalRecordStore() {
+  return {
+    // ---------- 记录 ----------
+    list() {
+      return safely(() => ({ data: readRecords(), error: null }));
+    },
+
+    getRecord(id) {
+      return safely(() => {
+        const target = readRecords().filter(item => item.id === String(id))[0] || null;
+        return { data: target, error: null };
+      });
+    },
+
+    create(payload) {
+      return safely(() => {
+        const row = toRow(payload, true);
+        if (row.error) return { data: null, error: row.error };
+        const now = Date.now();
+        const record = Object.assign(
+          { id: createId(now), createdAt: now, updatedAt: now },
+          row.data
+        );
+        const records = readRecords();
+        records.unshift(record);
+        writeRecords(records);
+        return { data: record, error: null };
+      });
+    },
+
+    update(id, patch) {
+      if (isInvalidId(id)) return Promise.resolve({ data: null, error: { code: 'INVALID_ID', message: '缺少记录 id' } });
+      return safely(() => {
+        const row = toRow(patch, false);
+        if (row.error) return { data: null, error: row.error };
+        const records = readRecords();
+        const index = records.findIndex(item => item.id === String(id));
+        if (index === -1) return { data: null, error: { code: 'NOT_FOUND', message: '记录不存在' } };
+        const next = Object.assign({}, records[index], row.data, { updatedAt: Date.now() });
+        records[index] = next;
+        writeRecords(records);
+        return { data: next, error: null };
+      });
+    },
+
+    remove(id) {
+      if (isInvalidId(id)) return Promise.resolve({ data: null, error: { code: 'INVALID_ID', message: '缺少记录 id' } });
+      return safely(() => {
+        const records = readRecords();
+        const filtered = records.filter(item => item.id !== String(id));
+        if (filtered.length === records.length) return { data: null, error: { code: 'NOT_FOUND', message: '记录不存在' } };
+        writeRecords(filtered);
+        return { data: { removed: 1 }, error: null };
+      });
+    },
+
+    clear() {
+      return safely(() => {
+        wx.removeStorageSync(RECORDS_KEY);
+        wx.setStorageSync(SEEDED_KEY, true);
+        return { data: { cleared: true }, error: null };
+      });
+    },
+
+    ensureSeeded() {
+      return safely(() => {
+        const seeded = wx.getStorageSync(SEEDED_KEY);
+        const existing = wx.getStorageSync(RECORDS_KEY);
+        if (!seeded && !Array.isArray(existing)) {
+          writeRecords(buildDemoRecords());
+          wx.setStorageSync(SEEDED_KEY, true);
+        }
+        if (!Array.isArray(wx.getStorageSync(ACCOUNT_ITEMS_KEY))) {
+          writeAccountItems(buildDemoAccountItems());
+        }
+        return { data: true, error: null };
+      });
+    },
+
+    // ---------- 账户 ----------
+    getAccountGroups() {
+      return Promise.resolve({ data: ACCOUNT_GROUPS, error: null });
+    },
+
+    // 分组聚合视图（供账户页展示/管理）
+    getAccounts() {
+      return safely(() => ({ data: aggregateAccounts(readAccountItems()), error: null }));
+    },
+
+    // 扁平账户列表（供记账选账户），带分组名；常用优先
+    getAccountList() {
+      return safely(() => {
+        const groupMap = {};
+        ACCOUNT_GROUPS.forEach(g => { groupMap[g.id] = g.name; });
+        const list = readAccountItems().map(item => Object.assign({}, item, {
+          groupName: groupMap[item.groupId] || '其他'
+        }));
+        list.sort((a, b) => {
+          if (!!a.favorite !== !!b.favorite) return a.favorite ? -1 : 1;
+          const ga = ACCOUNT_GROUPS.findIndex(g => g.id === a.groupId);
+          const gb = ACCOUNT_GROUPS.findIndex(g => g.id === b.groupId);
+          if (ga !== gb) return ga - gb;
+          return (a.order || 0) - (b.order || 0);
+        });
+        return { data: list, error: null };
+      });
+    },
+
+    getAccountById(id) {
+      return safely(() => {
+        const target = readAccountItems().filter(item => item.id === String(id))[0] || null;
+        return { data: target, error: null };
+      });
+    },
+
+    createAccount(payload) {
+      return safely(() => {
+        const src = isPlainObject(payload) ? payload : {};
+        const name = normalizeText(src.name, 24);
+        if (!name) return { data: null, error: { code: 'INVALID_NAME', message: '请输入账户名称' } };
+        const groupId = ACCOUNT_GROUPS.some(g => g.id === src.groupId) ? src.groupId : 'cash';
+        const balance = normalizeSignedAmount(src.balance);
+        if (balance === null) return { data: null, error: { code: 'INVALID_AMOUNT', message: '请输入有效余额' } };
+        const group = ACCOUNT_GROUPS.filter(g => g.id === groupId)[0];
+        const now = Date.now();
+        const items = readAccountItems();
+        const order = items.filter(it => it.groupId === groupId).length;
+        const account = {
+          id: createId(now), groupId, name, balance,
+          color: normalizeText(src.color, 16) || group.color,
+          icon: normalizeText(src.icon, 4) || group.icon,
+          favorite: !!src.favorite, order, createdAt: now
+        };
+        items.push(account);
+        writeAccountItems(items);
+        return { data: account, error: null };
+      });
+    },
+
+    updateAccount(id, patch) {
+      if (isInvalidId(id)) return Promise.resolve({ data: null, error: { code: 'INVALID_ID', message: '缺少账户 id' } });
+      return safely(() => {
+        const items = readAccountItems();
+        const index = items.findIndex(item => item.id === String(id));
+        if (index === -1) return { data: null, error: { code: 'NOT_FOUND', message: '账户不存在' } };
+        const src = isPlainObject(patch) ? patch : {};
+        const next = Object.assign({}, items[index]);
+        if (Object.prototype.hasOwnProperty.call(src, 'name')) {
+          const name = normalizeText(src.name, 24);
+          if (!name) return { data: null, error: { code: 'INVALID_NAME', message: '请输入账户名称' } };
+          next.name = name;
+        }
+        if (Object.prototype.hasOwnProperty.call(src, 'groupId') && ACCOUNT_GROUPS.some(g => g.id === src.groupId)) {
+          next.groupId = src.groupId;
+        }
+        if (Object.prototype.hasOwnProperty.call(src, 'balance')) {
+          const balance = normalizeSignedAmount(src.balance);
+          if (balance === null) return { data: null, error: { code: 'INVALID_AMOUNT', message: '请输入有效余额' } };
+          next.balance = balance;
+        }
+        if (Object.prototype.hasOwnProperty.call(src, 'color')) next.color = normalizeText(src.color, 16) || next.color;
+        if (Object.prototype.hasOwnProperty.call(src, 'icon')) next.icon = normalizeText(src.icon, 4) || next.icon;
+        if (Object.prototype.hasOwnProperty.call(src, 'favorite')) next.favorite = !!src.favorite;
+        next.updatedAt = Date.now();
+        items[index] = next;
+        writeAccountItems(items);
+        return { data: next, error: null };
+      });
+    },
+
+    removeAccount(id) {
+      if (isInvalidId(id)) return Promise.resolve({ data: null, error: { code: 'INVALID_ID', message: '缺少账户 id' } });
+      return safely(() => {
+        const items = readAccountItems();
+        const filtered = items.filter(item => item.id !== String(id));
+        if (filtered.length === items.length) return { data: null, error: { code: 'NOT_FOUND', message: '账户不存在' } };
+        writeAccountItems(filtered);
+        return { data: { removed: 1 }, error: null };
+      });
+    },
+
+    // 同组内上移/下移
+    moveAccount(id, direction) {
+      if (isInvalidId(id)) return Promise.resolve({ data: null, error: { code: 'INVALID_ID', message: '缺少账户 id' } });
+      return safely(() => {
+        const items = readAccountItems();
+        const target = items.filter(it => it.id === String(id))[0];
+        if (!target) return { data: null, error: { code: 'NOT_FOUND', message: '账户不存在' } };
+        const siblings = items.filter(it => it.groupId === target.groupId).sort((a, b) => (a.order || 0) - (b.order || 0));
+        const index = siblings.findIndex(it => it.id === String(id));
+        const nextIndex = index + (direction === 'up' ? -1 : 1);
+        if (nextIndex < 0 || nextIndex >= siblings.length) return { data: { moved: 0 }, error: null };
+        const tmp = siblings[index];
+        siblings[index] = siblings[nextIndex];
+        siblings[nextIndex] = tmp;
+        siblings.forEach((it, i) => { it.order = i; });
+        writeAccountItems(items);
+        return { data: { moved: 1 }, error: null };
+      });
+    },
+
+    toggleFavorite(id) {
+      if (isInvalidId(id)) return Promise.resolve({ data: null, error: { code: 'INVALID_ID', message: '缺少账户 id' } });
+      return safely(() => {
+        const items = readAccountItems();
+        const target = items.filter(it => it.id === String(id))[0];
+        if (!target) return { data: null, error: { code: 'NOT_FOUND', message: '账户不存在' } };
+        target.favorite = !target.favorite;
+        writeAccountItems(items);
+        return { data: target, error: null };
+      });
+    }
+  };
+}
+
+function safely(executor) {
+  return Promise.resolve().then(executor).catch(error => ({
+    data: null,
+    error: { code: 'CLIENT_EXCEPTION', message: (error && error.message) || '本地存储读写失败' }
+  }));
+}
+
+function toRow(source, isCreate) {
+  const src = isPlainObject(source) ? source : {};
+  const data = {};
+  const hasOwn = key => Object.prototype.hasOwnProperty.call(src, key);
+
+  const type = TYPES.indexOf(src.type) >= 0 ? src.type : 'expense';
+  if (isCreate || hasOwn('type')) data.type = type;
+
+  if (isCreate || hasOwn('amount')) {
+    const amount = normalizeAmount(src.amount);
+    if (amount === null) return { data: null, error: { code: 'INVALID_AMOUNT', message: '请输入有效金额' } };
+    data.amount = amount;
+  }
+  if (isCreate || hasOwn('category')) data.category = normalizeText(src.category, 24) || '其他';
+  if (isCreate || hasOwn('note')) data.note = normalizeText(src.note, 100);
+  if (isCreate || hasOwn('date')) data.date = normalizeDate(src.date);
+  if (isCreate || hasOwn('time')) {
+    data.time = typeof src.time === 'string' && /^\d{2}:\d{2}$/.test(src.time) ? src.time : nowTimeText();
+  }
+  if (isCreate || hasOwn('account')) data.account = normalizeText(src.account, 24);
+  if (isCreate || hasOwn('accountId')) data.accountId = normalizeText(src.accountId, 40);
+  if (isCreate || hasOwn('tags')) {
+    data.tags = Array.isArray(src.tags) ? src.tags.slice(0, 6).map(tag => normalizeText(tag, 12)).filter(Boolean) : [];
+  }
+  return { data, error: null };
+}
+
+function normalizeAmount(value) {
+  const number = Number(value);
+  if (!Number.isFinite(number) || number <= 0) return null;
+  const cents = Math.round(number * 100);
+  return cents > 0 && cents <= 10000000000 ? cents : null;
+}
+
+function normalizeSignedAmount(value) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return null;
+  const cents = Math.round(number * 100);
+  return Math.abs(cents) <= 10000000000 ? cents : null;
+}
+
+function normalizeText(value, maxLength) {
+  return typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
+}
+
+function normalizeDate(value) {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : todayText();
+}
+
+function readRecords() {
+  const value = wx.getStorageSync(RECORDS_KEY);
+  if (!Array.isArray(value)) return [];
+  return value.filter(isValidRecord).sort((a, b) => {
+    if (a.date !== b.date) return a.date > b.date ? -1 : 1;
+    return (b.createdAt || 0) - (a.createdAt || 0);
+  });
+}
+
+function writeRecords(records) {
+  wx.setStorageSync(RECORDS_KEY, records);
+}
+
+function readAccountItems() {
+  const value = wx.getStorageSync(ACCOUNT_ITEMS_KEY);
+  return Array.isArray(value) && value.length ? value : buildDemoAccountItems();
+}
+
+function writeAccountItems(items) {
+  wx.setStorageSync(ACCOUNT_ITEMS_KEY, items);
+}
+
+function isValidRecord(item) {
+  return item && typeof item === 'object'
+    && (typeof item.id === 'string' || typeof item.id === 'number')
+    && TYPES.indexOf(item.type) >= 0
+    && typeof item.amount === 'number' && Number.isFinite(item.amount) && item.amount > 0
+    && typeof item.date === 'string'
+    && typeof item.category === 'string';
+}
+
+function aggregateAccounts(items) {
+  return ACCOUNT_GROUPS.map(group => {
+    const rows = items.filter(item => item.groupId === group.id).sort((a, b) => (a.order || 0) - (b.order || 0));
+    return {
+      id: group.id,
+      name: group.name,
+      icon: group.icon,
+      color: group.color,
+      total: rows.reduce((sum, it) => sum + (Number(it.balance) || 0), 0),
+      items: rows.map(it => ({
+        id: it.id,
+        name: it.name,
+        balance: it.balance,
+        color: it.color || group.color,
+        icon: it.icon || group.icon,
+        favorite: !!it.favorite,
+        order: it.order || 0
+      }))
+    };
+  });
+}
+
+function createId(timestamp) {
+  idCounter = (idCounter + 1) % 1000000;
+  return String(timestamp) + '-' + String(idCounter);
+}
+
+function isInvalidId(id) {
+  if (typeof id === 'string') return id.trim() === '';
+  if (typeof id === 'number') return !Number.isFinite(id);
+  return true;
+}
+
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function pad(value) {
+  return value < 10 ? '0' + String(value) : String(value);
+}
+
+function todayText() {
+  const now = new Date();
+  return [now.getFullYear(), pad(now.getMonth() + 1), pad(now.getDate())].join('-');
+}
+
+function nowTimeText() {
+  const now = new Date();
+  return pad(now.getHours()) + ':' + pad(now.getMinutes());
+}
+
+// 演示账目：按当前月份生成，让日历/报表等页面有完整内容。
+function buildDemoRecords() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = now.getMonth() + 1;
+  const ym = year + '-' + pad(month);
+  const iso = day => ym + '-' + pad(day);
+  const maxDay = new Date(year, month, 0).getDate();
+
+  const expenses = [
+    [1, '房租', 680000, '09:12', '储蓄卡', ['固定']],
+    [2, '餐饮', 7212, '12:30', '零钱通', []],
+    [2, '交通', 400, '08:15', '零钱通', []],
+    [3, '购物', 376600, '20:10', '信用卡', []],
+    [3, '餐饮', 4400, '18:20', '零钱通', []],
+    [4, '餐饮', 6800, '12:05', '零钱通', []],
+    [5, '娱乐', 3132, '21:40', '信用卡', []],
+    [5, '餐饮', 4400, '19:00', '零钱通', []],
+    [7, '购物', 102440, '15:30', '信用卡', []],
+    [8, '医疗', 11400, '10:00', '储蓄卡', []],
+    [9, '餐饮', 8000, '12:45', '零钱通', []],
+    [11, '购物', 855888, '16:20', '信用卡', []],
+    [12, '交通', 70920, '07:50', '信用卡', []],
+    [12, '购物', 11800, '16:20', '信用卡', []],
+    [15, '餐饮', 4853, '12:18', '零钱通', []],
+    [15, '学习', 12000, '20:00', '储蓄卡', []],
+    [15, '娱乐', 2800, '22:10', '零钱通', []],
+    [15, '交通', 3500, '09:30', '零钱通', []],
+    [16, '餐饮', 1000, '13:00', '零钱通', []],
+    [17, '购物', 2800, '14:00', '信用卡', []],
+    [18, '餐饮', 7284, '12:17', '零钱通', ['午餐']],
+    [18, '交通', 9000, '18:30', '零钱通', []]
+  ];
+
+  const incomes = [
+    [1, '工资薪水', 598766, '10:00', '储蓄卡', []],
+    [10, '利息', 92000, '09:00', '储蓄卡', []],
+    [18, '红包', 1234, '11:20', '零钱通', []]
+  ];
+
+  const list = [];
+  let index = 0;
+  const base = new Date(year, month - 1, 18, 12, 0).getTime();
+  // 演示流水关联到真实账户，保证点开账户能看到对应记账明细
+  const accountRefs = {
+    '零钱通': { id: 'demo-acc-0', name: '零钱通' },
+    '储蓄卡': { id: 'demo-acc-9', name: '招行朝朝盈 1341' },
+    '信用卡': { id: 'demo-acc-2', name: '信用卡0015' }
+  };
+  const refFor = label => accountRefs[label] || { id: '', name: label };
+
+  expenses.forEach(row => {
+    const day = Math.min(row[0], maxDay);
+    const ref = refFor(row[4]);
+    list.push({
+      id: 'demo-e-' + (index++), type: 'expense', amount: row[2], category: row[1],
+      note: '', date: iso(day), time: row[3], account: ref.name, accountId: ref.id, tags: row[5],
+      createdAt: base - index * 60000, updatedAt: base - index * 60000
+    });
+  });
+  incomes.forEach(row => {
+    const day = Math.min(row[0], maxDay);
+    const ref = refFor(row[4]);
+    list.push({
+      id: 'demo-i-' + (index++), type: 'income', amount: row[2], category: row[1],
+      note: '', date: iso(day), time: row[3], account: ref.name, accountId: ref.id, tags: row[5],
+      createdAt: base - index * 60000, updatedAt: base - index * 60000
+    });
+  });
+  return list.sort((a, b) => (a.date > b.date ? -1 : a.date < b.date ? 1 : b.createdAt - a.createdAt));
+}
+
+// 演示账户：金额贴近设计稿（单位：分）
+function buildDemoAccountItems() {
+  const rows = [
+    ['cash', '零钱通', 307108, '#5b8dee', true],
+
+    ['credit', '招商银行DK 8888', -13800085, '#ef5b5b', false],
+    ['credit', '信用卡0015', -533821, '#f0b429', true],
+    ['credit', '中信银行信用卡', -400000, '#8e7cf0', false],
+    ['credit', '交通银行信用卡', -150000, '#5b8dee', false],
+    ['credit', '广发银行信用卡', -84000, '#4a90e2', false],
+    ['credit', '浦发银行信用卡', -50600, '#3fbf9f', false],
+
+    ['debit', '支付宝总资产', 4165150, '#3f9fe0', false],
+    ['debit', '京东金融', 14566003, '#ef5b5b', false],
+    ['debit', '招行朝朝盈 1341', 268926, '#d4342e', true],
+    ['debit', '网商银行', 358054, '#8e7cf0', true],
+    ['debit', '宝贝小金库', 5540037, '#d4342e', false],
+    ['debit', '工商银行个人养老', 65200, '#ef5b5b', false],
+    ['debit', '小包子理财金库', 45000, '#f2a93b', false],
+    ['debit', '支付宝教育金', 1056274, '#3f9fe0', false],
+    ['debit', '秦市民卡', 566700, '#3fbf9f', true],
+    ['debit', '招商银行储蓄卡', 90000, '#ef5b5b', false],
+    ['debit', '建设银行储蓄卡', 70000, '#3f9fe0', false],
+    ['debit', '中国银行储蓄卡', 50000, '#ef5b5b', false],
+    ['debit', '农业银行储蓄卡', 40000, '#f2a93b', false],
+    ['debit', '交通银行储蓄卡', 30000, '#8e7cf0', false],
+
+    ['network', '支付宝余额', 120000, '#3f9fe0', false],
+    ['network', '微信零钱', 80000, '#3fbf9f', false],
+
+    ['invest', '收益金', 3632500, '#f0b429', true],
+    ['invest', '基金账户', 500000, '#4a90e2', false],
+    ['invest', '证券账户', 200000, '#5b8dee', false],
+
+    ['stored', '购物卡', 50000, '#f0b429', false],
+    ['stored', '公交卡', 20000, '#3fbf9f', false]
+  ];
+  const now = Date.now();
+  const counters = {};
+  return rows.map((row, index) => {
+    const groupId = row[0];
+    counters[groupId] = (counters[groupId] || 0);
+    const group = ACCOUNT_GROUPS.filter(g => g.id === groupId)[0];
+    return {
+      id: 'demo-acc-' + index,
+      groupId, name: row[1], balance: row[2],
+      color: row[3], icon: group ? group.icon : '¥',
+      favorite: !!row[4], order: counters[groupId]++, createdAt: now - index * 1000
+    };
+  });
+}
+
+module.exports = {
+  createLocalRecordStore,
+  ACCOUNT_GROUPS,
+  formatMoney(cents) {
+    return (Number(cents || 0) / 100).toFixed(2);
+  },
+  todayText,
+  nowTimeText,
+  pad
+};

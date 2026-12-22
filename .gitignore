@@ -1,0 +1,15 @@
+# 依赖
+node_modules/
+
+# WorkBuddy 工具数据
+.workbuddy/
+
+# 备份与临时文件
+*.bak
+*.tmp
+*.log
+.DS_Store
+
+# 测试产物
+test-artifacts/
+coverage/

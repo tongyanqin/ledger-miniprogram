@@ -1,0 +1,66 @@
+<view class="page">
+  <view class="header" style="padding-top:{{statusBarHeight}}px">
+    <view class="range-tabs">
+      <view
+        class="range-tab {{rangeIndex === index ? 'active' : ''}}"
+        wx:for="{{rangeTabs}}"
+        wx:key="*this"
+        data-index="{{index}}"
+        data-label="{{item}}"
+        bindtap="onRangeTap"
+      >{{item}}</view>
+    </view>
+  </view>
+
+  <scroll-view class="content" scroll-y>
+    <view class="month-bar">
+      <view class="month-arrow" bindtap="prevMonth">‹</view>
+      <view class="month-label">{{monthLabel}} ▾</view>
+      <view class="month-arrow" bindtap="nextMonth">›</view>
+      <view class="filter-icon" bindtap="onFilter">⚗</view>
+    </view>
+
+    <view class="dim-tabs">
+      <view
+        class="dim-tab {{dimIndex === index ? 'active' : ''}}"
+        wx:for="{{dimTabs}}"
+        wx:key="*this"
+        data-index="{{index}}"
+        bindtap="onDimTap"
+      >{{item}}</view>
+    </view>
+
+    <view class="trend-card card" wx:if="{{dimIndex === 0}}">
+      <view class="card-head">
+        <text class="card-title">支出趋势</text>
+        <view class="card-tools"><text>↗</text><text>≡</text><text>⤢</text></view>
+      </view>
+      <view class="chart-wrap">
+        <view class="chart-tip" wx:if="{{selectedPoint}}">
+          <text>{{selectedPoint.dateText}}</text>
+          <text class="tip-amount">{{selectedPoint.amountText}}</text>
+        </view>
+        <canvas type="2d" id="trendCanvas" class="chart-canvas"></canvas>
+        <view class="chart-axis">
+          <text>1日</text><text>6日</text><text>11日</text><text>16日</text><text>21日</text><text>26日</text><text>31日</text>
+        </view>
+      </view>
+      <view class="trend-summary">{{year}}年{{monthText}}月，支出共计{{totalCount}}笔，总支出{{totalExpenseText}}</view>
+    </view>
+
+    <view class="list-card card">
+      <view class="day-row" wx:for="{{dailyRows}}" wx:key="day">
+        <view class="day-badge" style="background:{{dimIndex === 1 ? '#fff0e9' : '#eaf6f1'}};color:{{dimIndex === 1 ? '#ff6c39' : '#35b389'}}">{{item.day}}</view>
+        <view class="day-info">
+          <text class="day-date">{{item.dateText}}</text>
+          <text class="day-count">{{dimIndex === 1 ? '支出' : item.count + '笔'}}</text>
+        </view>
+        <text class="day-amount">{{item.amountText}}</text>
+      </view>
+    </view>
+
+    <view class="list-end">— 点击展开 —</view>
+  </scroll-view>
+
+  <view class="tabbar-placeholder"></view>
+</view>

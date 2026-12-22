@@ -1,0 +1,155 @@
+<view class="page">
+  <view class="header" style="padding-top:{{statusBarHeight}}px">
+    <view class="nav">
+      <view class="nav-back" bindtap="onBack">‹</view>
+      <view class="book-name">日常账本 <text class="caret">▾</text></view>
+      <view class="nav-actions">
+        <view class="nav-btn" bindtap="onFeature" data-name="收藏">♡</view>
+        <view class="nav-btn" bindtap="onFeature" data-name="设置">⚙</view>
+      </view>
+    </view>
+    <view class="type-tabs">
+      <view
+        class="type-tab {{formType === item.id ? 'active' : ''}}"
+        wx:for="{{typeTabs}}"
+        wx:key="id"
+        data-type="{{item.id}}"
+        bindtap="onTypeTap"
+      >{{item.label}}</view>
+    </view>
+  </view>
+
+  <view class="body">
+    <view class="amount-card">
+      <view class="amount-category">
+        <view class="category-badge">⊙</view>
+        <text class="category-name">{{category}}</text>
+      </view>
+      <view class="amount-value {{amountInput === '' ? 'placeholder' : ''}}">{{amountDisplay}}</view>
+    </view>
+
+    <view class="category-grid">
+      <view
+        class="category-item {{category === item.id ? 'active' : ''}}"
+        wx:for="{{categories}}"
+        wx:key="id"
+        data-name="{{item.id}}"
+        bindtap="onCategoryTap"
+      >
+        <view class="category-icon" style="background:{{item.color}}">{{item.icon}}</view>
+        <text class="category-label">{{item.id}}</text>
+      </view>
+    </view>
+
+    <view class="note-row">
+      <input
+        class="note-input"
+        placeholder="输入备注..."
+        value="{{note}}"
+        bindinput="onNoteInput"
+        maxlength="100"
+      />
+    </view>
+
+    <view class="tag-row">
+      <view class="tag-pill time-pill">
+        <picker mode="time" value="{{time}}" bindchange="onTimeChange">
+          <text>今天 {{time}}</text>
+        </picker>
+      </view>
+      <view class="tag-pill account-pill" bindtap="onAccountTap">
+        <view class="account-dot" wx:if="{{accountId}}"></view>
+        <text>{{accountName}}</text>
+      </view>
+      <view class="tag-pill" wx:for="{{['自己','商家']}}" wx:key="*this" data-tag="{{item}}" bindtap="toggleTag">{{item}}</view>
+      <view class="tag-pill camera-pill" bindtap="onFeature" data-name="拍照">⌷</view>
+    </view>
+
+    <view class="error-tip" wx:if="{{formError}}">{{formError}}</view>
+  </view>
+
+  <view class="keyboard">
+    <view class="key-row" wx:for="{{keyboard}}" wx:key="*this">
+      <view
+        class="key {{item === '+' || item === '-' || item === '×' || item === '=' ? 'op' : ''}}"
+        wx:for="{{item}}"
+        wx:for-item="key"
+        wx:key="*this"
+        data-key="{{key}}"
+        bindtap="onKeyTap"
+      >{{key}}</view>
+      <view class="key key-special" wx:if="{{index === 2}}" bindtap="onBackspace">⌫</view>
+      <view class="key key-again" wx:if="{{index === 1}}" bindtap="onSaveAgain">再记</view>
+    </view>
+    <view class="key-row last-row">
+      <view class="key key-save" bindtap="onSave">保存</view>
+    </view>
+  </view>
+
+  <!-- 选择账户弹窗 -->
+  <view class="picker-mask" wx:if="{{showAccountPicker}}" bindtap="onCloseAccountPicker"></view>
+  <view class="picker-panel {{showAccountPicker ? 'show' : ''}}" wx:if="{{showAccountPicker}}">
+    <view class="picker-head" style="padding-top:{{statusBarHeight}}px">
+      <view class="picker-close" bindtap="onCloseAccountPicker">⌄</view>
+      <view class="picker-title">选择账户</view>
+      <view class="picker-tools">
+        <view class="picker-tool search-tool">
+          <input
+            class="picker-search"
+            placeholder="搜索"
+            value="{{accountSearch}}"
+            bindinput="onAccountSearch"
+            confirm-type="search"
+          />
+        </view>
+        <view class="picker-tool" bindtap="onSortChange">⇅</view>
+      </view>
+    </view>
+
+    <scroll-view class="picker-body" scroll-y>
+      <view class="picker-section" bindtap="onSelectAccount" data-id="" data-name="不使用账户">
+        <view class="none-account">不使用账户</view>
+      </view>
+
+      <!-- 搜索结果模式 -->
+      <block wx:if="{{accountSearch}}">
+        <view class="picker-section">
+          <view class="section-label">搜索结果</view>
+          <view class="account-line" wx:for="{{filteredAccounts}}" wx:key="id" data-id="{{item.id}}" data-name="{{item.name}}" bindtap="onSelectAccount">
+            <view class="line-icon" style="background:{{item.color}}">{{item.icon}}</view>
+            <view class="line-name">{{item.name}}<text class="line-group">{{item.groupName}}</text></view>
+            <view class="line-amount {{item.balance < 0 ? 'negative' : ''}}">{{item.balance < 0 ? '-' : ''}}{{item.balanceFmt}}</view>
+          </view>
+          <view class="picker-empty" wx:if="{{!filteredAccounts.length}}">没有匹配的账户</view>
+        </view>
+      </block>
+
+      <!-- 默认分组模式 -->
+      <block wx:else>
+        <view class="picker-section" wx:if="{{favoriteAccounts.length}}">
+          <view class="section-label">常用</view>
+          <view class="fav-grid">
+            <view class="fav-pill" wx:for="{{favoriteAccounts}}" wx:key="id" data-id="{{item.id}}" data-name="{{item.name}}" bindtap="onSelectAccount">
+              <view class="fav-icon" style="background:{{item.color}}">{{item.icon}}</view>
+              <view class="fav-text">{{item.name}}</view>
+              <view class="fav-amount">{{item.balance < 0 ? '-' : ''}}{{item.balanceFmt}}</view>
+            </view>
+          </view>
+        </view>
+
+        <view class="picker-section" wx:for="{{groupedAccounts}}" wx:key="id">
+          <view class="section-label">{{item.name}}</view>
+          <view class="account-line" wx:for="{{item.items}}" wx:for-item="acc" wx:key="id" data-id="{{acc.id}}" data-name="{{acc.name}}" bindtap="onSelectAccount">
+            <view class="line-icon" style="background:{{acc.color}}">{{acc.icon}}</view>
+            <view class="line-name">{{acc.name}}</view>
+            <view class="line-amount {{acc.balance < 0 ? 'negative' : ''}}">{{acc.balance < 0 ? '-' : ''}}{{acc.balanceFmt}}</view>
+          </view>
+        </view>
+      </block>
+    </scroll-view>
+
+    <view class="picker-footer" bindtap="onAddAccount">
+      <text class="add-account-plus">＋</text> 添加账户
+    </view>
+  </view>
+</view>

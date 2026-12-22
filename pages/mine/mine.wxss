@@ -1,0 +1,34 @@
+.page { min-height: 100vh; background: #f4f6fb; }
+.header { background: #ffffff; }
+.nav { display: flex; align-items: center; justify-content: space-between; height: 88rpx; padding: 0 32rpx; }
+.title { font-size: 32rpx; font-weight: 600; }
+.nav-btn { font-size: 36rpx; color: #6b7280; margin-right: 176rpx; }
+.content { padding: 28rpx 28rpx 0; }
+
+.profile { display: flex; align-items: center; padding: 32rpx; }
+.avatar {
+  width: 96rpx; height: 96rpx; border-radius: 50%;
+  background: linear-gradient(135deg, #ff9a5a, #f1541c);
+  color: #fff; font-size: 36rpx; font-weight: 500;
+  display: flex; align-items: center; justify-content: center;
+}
+.profile-info { flex: 1; margin-left: 22rpx; display: flex; flex-direction: column; }
+.profile-name { font-size: 32rpx; font-weight: 600; }
+.profile-desc { margin-top: 8rpx; font-size: 23rpx; color: #9aa0ac; }
+.profile-arrow { font-size: 40rpx; color: #c2c8d2; }
+
+.stats { display: flex; align-items: center; margin-top: 20rpx; padding: 32rpx; }
+.stat-col { flex: 1; display: flex; flex-direction: column; align-items: center; }
+.stat-label { font-size: 23rpx; color: #9aa0ac; }
+.stat-value { margin-top: 10rpx; font-size: 34rpx; font-weight: 600; }
+.stat-value.income { color: #35b389; }
+.stat-value.expense { color: #ff6c39; }
+.stat-divider { width: 2rpx; height: 60rpx; background: var(--line); }
+
+.menu { margin-top: 20rpx; padding: 8rpx 28rpx; }
+.menu-item { display: flex; align-items: center; padding: 26rpx 0; border-bottom: 2rpx solid var(--line); }
+.menu-item:last-child { border-bottom: none; }
+.menu-icon { width: 56rpx; height: 56rpx; border-radius: 16rpx; display: flex; align-items: center; justify-content: center; font-size: 28rpx; }
+.menu-label { flex: 1; margin-left: 18rpx; font-size: 28rpx; color: #4a505c; }
+.menu-arrow { font-size: 36rpx; color: #c2c8d2; }
+.note { margin-top: 36rpx; text-align: center; font-size: 22rpx; color: #b5bcc8; }
