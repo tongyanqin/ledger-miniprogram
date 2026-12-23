@@ -1,10 +1,12 @@
 // 账本数据层：本地存储实现。金额以「分」为单位整数存储，展示时再转成元。
 // 页面只调用本模块暴露的方法，后续上云可直接替换实现。
+// 同时持久化记账页上次选择的选项（类型/分类/账户/标签/还款日）。
 
 const RECORDS_KEY = 'mini-ledger-records-v2';
 const ACCOUNT_ITEMS_KEY = 'mini-ledger-account-items-v3';
 const PLANS_KEY = 'mini-ledger-plans-v1';
 const SEEDED_KEY = 'mini-ledger-seeded-v2';
+const LAST_OPTIONS_KEY = 'mini-ledger-last-options-v1';
 
 const TYPES = ['expense', 'income', 'transfer', 'loan'];
 
@@ -141,6 +143,7 @@ function createLocalRecordStore() {
     clear() {
       return safely(() => {
         wx.removeStorageSync(RECORDS_KEY);
+        wx.removeStorageSync(LAST_OPTIONS_KEY);
         wx.setStorageSync(SEEDED_KEY, true);
         return { data: { cleared: true }, error: null };
       });
@@ -364,6 +367,44 @@ function createLocalRecordStore() {
         target.favorite = !target.favorite;
         writeAccountItems(items);
         return { data: target, error: null };
+      });
+    },
+
+    // ---------- 记账页上次选择的选项 ----------
+    getLastOptions() {
+      return safely(() => {
+        const value = wx.getStorageSync(LAST_OPTIONS_KEY);
+        return { data: isPlainObject(value) ? value : null, error: null };
+      });
+    },
+
+    setLastOptions(payload) {
+      return safely(() => {
+        const src = isPlainObject(payload) ? payload : {};
+        const categoriesByType = {};
+        if (isPlainObject(src.categoriesByType)) {
+          TYPES.forEach(type => {
+            const name = normalizeText(src.categoriesByType[type], 24);
+            if (name) categoriesByType[type] = name;
+          });
+        }
+        const next = {
+          formType: TYPES.indexOf(src.formType) >= 0 ? src.formType : 'income',
+          category: normalizeText(src.category, 24),
+          categoriesByType,
+          tags: Array.isArray(src.tags) ? src.tags.slice(0, 6).map(tag => normalizeText(tag, 12)).filter(Boolean) : [],
+          hasAccountSelection: !!src.hasAccountSelection,
+          accountId: normalizeText(src.accountId, 40),
+          accountName: normalizeText(src.accountName, 24),
+          fromAccountId: normalizeText(src.fromAccountId, 40),
+          fromName: normalizeText(src.fromName, 24),
+          toAccountId: normalizeText(src.toAccountId, 40),
+          toName: normalizeText(src.toName, 24),
+          repayDate: typeof src.repayDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(src.repayDate) ? src.repayDate : '',
+          updatedAt: Date.now()
+        };
+        wx.setStorageSync(LAST_OPTIONS_KEY, next);
+        return { data: next, error: null };
       });
     },
 

@@ -94,14 +94,16 @@ Page({
 
   onLoad(options) {
     const app = getApp();
+    this._presetAccountId = (options && options.accountId) || '';
+    this._presetAccountName = options && options.accountName ? decodeURIComponent(options.accountName) : '';
     this.setData({
       statusBarHeight: app.globalData.statusBarHeight || 20,
       categories: CATEGORIES.income,
       date: (options && options.date) || store.todayText(),
       time: store.nowTimeText(),
-      accountId: (options && options.accountId) || '',
-      accountName: options && options.accountName ? decodeURIComponent(options.accountName) : '不使用账户',
-      accountSelected: !!(options && options.accountId)
+      accountId: this._presetAccountId,
+      accountName: this._presetAccountName || '不使用账户',
+      accountSelected: !!this._presetAccountId
     });
     if (options && options.id) {
       this.setData({ editingId: options.id });
@@ -113,12 +115,40 @@ Page({
     this.loadAccounts();
   },
 
-  // ---------- 账户选择 ----------
+  // 记录当前选项，供下次进入记账页自动恢复
+  _remember() {
+    const d = this.data;
+    const categoriesByType = Object.assign({}, this._categoryMemory || {}, {
+      [d.formType]: d.category
+    });
+    this._categoryMemory = categoriesByType;
+    recordStore.setLastOptions({
+      formType: d.formType,
+      category: d.category,
+      categoriesByType,
+      tags: d.tags || [],
+      hasAccountSelection: true,
+      accountId: d.accountId || '',
+      accountName: d.accountName || '',
+      fromAccountId: d.fromAccountId || '',
+      fromName: d.fromName || '',
+      toAccountId: d.toAccountId || '',
+      toName: d.toName || '',
+      repayDate: d.repayDate || ''
+    });
+  },
+
+  // ---------- 账户选择与选项记忆 ----------
   loadAccounts() {
-    recordStore.getAccountList().then(result => {
+    return Promise.all([recordStore.getAccountList(), recordStore.getLastOptions()]).then(values => {
+      const result = values[0];
+      const saved = values[1].data || null;
       const list = (Array.isArray(result.data) ? result.data : []).map(item => Object.assign({}, item, {
         balanceFmt: store.formatMoney(Math.abs(item.balance || 0))
       }));
+      const byId = {};
+      const byName = {};
+      list.forEach(item => { byId[item.id] = item; if (item.name) byName[item.name] = item; });
       const favoriteAccounts = list.filter(item => item.favorite);
       const groupOrder = [];
       list.forEach(item => {
@@ -129,30 +159,64 @@ Page({
         return { id: gid, name: items[0].groupName, items };
       });
       const patch = { accountList: list, favoriteAccounts, groupedAccounts, filteredAccounts: list };
-      if (!this.data.editingId && !this.data.accountSelected && !this.data.accountId) {
-        const defaultAccount = favoriteAccounts[0];
-        if (defaultAccount) {
-          patch.accountId = defaultAccount.id;
-          patch.accountName = defaultAccount.name;
+
+      if (!this.data.editingId) {
+        this._categoryMemory = saved && saved.categoriesByType ? Object.assign({}, saved.categoriesByType) : {};
+        const savedType = saved && TYPE_TABS.some(t => t.id === saved.formType) ? saved.formType : 'income';
+        const categories = CATEGORIES[savedType] || CATEGORIES.income;
+        const rememberedCategory = this._categoryMemory[savedType];
+        patch.formType = savedType;
+        patch.isPairType = savedType === 'transfer' || savedType === 'loan';
+        patch.categories = categories;
+        patch.category = rememberedCategory && categories.some(c => c.id === rememberedCategory)
+          ? rememberedCategory : categories[0].id;
+        if (saved && Array.isArray(saved.tags) && saved.tags.length) patch.tags = saved.tags.slice(0, 6);
+        if (saved && saved.repayDate) patch.repayDate = saved.repayDate;
+
+        // 单账户优先级：页面显式预选 > 上次选择 > 常用账户
+        const preset = this._presetAccountId ? byId[this._presetAccountId] : null;
+        if (preset) {
+          patch.accountId = preset.id;
+          patch.accountName = preset.name;
+          patch.accountSelected = true;
+        } else if (saved && saved.hasAccountSelection) {
+          const remembered = saved.accountId ? byId[saved.accountId] : byName[saved.accountName];
+          if (remembered) {
+            patch.accountId = remembered.id;
+            patch.accountName = remembered.name;
+            patch.accountSelected = true;
+          } else if (!saved.accountId) {
+            patch.accountId = '';
+            patch.accountName = '不使用账户';
+            patch.accountSelected = true;
+          } else if (favoriteAccounts[0]) {
+            patch.accountId = favoriteAccounts[0].id;
+            patch.accountName = favoriteAccounts[0].name;
+            patch.accountSelected = true;
+          }
+        } else if (favoriteAccounts[0]) {
+          patch.accountId = favoriteAccounts[0].id;
+          patch.accountName = favoriteAccounts[0].name;
+          patch.accountSelected = true;
         }
-      } else if (this.data.accountId && !this.data.editingId) {
-        const preset = list.filter(item => item.id === this.data.accountId)[0];
-        if (preset) patch.accountName = preset.name;
+
+        // 双账户优先级：上次选择 > 默认常用账户
+        const savedFrom = saved && (byId[saved.fromAccountId] || byName[saved.fromName]);
+        const savedTo = saved && (byId[saved.toAccountId] || byName[saved.toName]);
+        const defaultFrom = favoriteAccounts[0] || list[0];
+        const defaultTo = list.filter(item => item.name.indexOf('招行朝朝盈') >= 0)[0]
+          || favoriteAccounts[1] || list[1] || defaultFrom;
+        const from = savedFrom || defaultFrom;
+        const to = savedTo || defaultTo;
+        if (from) { patch.fromName = from.name; patch.fromAccountId = from.id; }
+        if (to) { patch.toName = to.name; patch.toAccountId = to.id; }
       }
-      if (!this.data.fromName && !this.data.editingId) {
-        const from = favoriteAccounts[0] || list[0];
-        const to = list.filter(item => item.name.indexOf('招行朝朝盈') >= 0)[0]
-          || favoriteAccounts[1] || list[1] || from;
-        if (from) {
-          patch.fromName = from.name;
-          patch.fromAccountId = from.id;
-        }
-        if (to) {
-          patch.toName = to.name;
-          patch.toAccountId = to.id;
-        }
-      }
-      this.setData(patch);
+
+      this.setData(patch, () => {
+        if (!this.data.editingId) this._remember();
+      });
+    }).catch(error => {
+      console.error('loadAccounts failed', error);
     });
   },
 
@@ -188,7 +252,7 @@ Page({
       fromAccountId: this.data.toAccountId,
       toName: this.data.fromName,
       toAccountId: this.data.fromAccountId
-    });
+    }, () => this._remember());
   },
 
   onPairTagTap() {
@@ -196,18 +260,18 @@ Page({
       itemList: ['自己', '家人', '商家', '报销', '清除标签'],
       success: res => {
         if (res.tapIndex === 4) {
-          this.setData({ tags: [] });
+          this.setData({ tags: [] }, () => this._remember());
           return;
         }
         const tag = ['自己', '家人', '商家', '报销'][res.tapIndex];
-        this.setData({ tags: [tag] });
+        this.setData({ tags: [tag] }, () => this._remember());
       },
       fail: () => {}
     });
   },
 
   onRepayDateChange(event) {
-    this.setData({ repayDate: event.detail.value });
+    this.setData({ repayDate: event.detail.value }, () => this._remember());
   },
 
   onCloseAccountPicker() {
@@ -234,13 +298,15 @@ Page({
     const id = event.currentTarget.dataset.id || '';
     const name = event.currentTarget.dataset.name || '不使用账户';
     const target = this.data.accountPickerTarget;
-    if (target === 'from') {
-      this.setData({ fromName: name, fromAccountId: id, showAccountPicker: false });
-    } else if (target === 'to') {
-      this.setData({ toName: name, toAccountId: id, showAccountPicker: false });
-    } else {
-      this.setData({ accountId: id, accountName: name, accountSelected: true, showAccountPicker: false });
-    }
+    if (target === 'single') this._presetAccountId = '';
+    this.setData(
+      target === 'from'
+        ? { fromName: name, fromAccountId: id, showAccountPicker: false }
+        : (target === 'to'
+          ? { toName: name, toAccountId: id, showAccountPicker: false }
+          : { accountId: id, accountName: name, accountSelected: true, showAccountPicker: false }),
+      () => this._remember()
+    );
   },
 
   onAddAccount() {
@@ -285,17 +351,19 @@ Page({
   onTypeTap(event) {
     const type = event.currentTarget.dataset.type;
     const categories = CATEGORIES[type] || CATEGORIES.expense;
+    const rememberedCategory = (this._categoryMemory || {})[type];
     this.setData({
       formType: type,
       isPairType: type === 'transfer' || type === 'loan',
       categories,
-      category: categories[0].id,
+      category: rememberedCategory && categories.some(c => c.id === rememberedCategory)
+        ? rememberedCategory : categories[0].id,
       formError: ''
-    });
+    }, () => this._remember());
   },
 
   onCategoryTap(event) {
-    this.setData({ category: event.currentTarget.dataset.name, formError: '' });
+    this.setData({ category: event.currentTarget.dataset.name, formError: '' }, () => this._remember());
   },
 
   onKeyTap(event) {
@@ -399,7 +467,7 @@ Page({
     const tags = this.data.tags.slice();
     const index = tags.indexOf(tag);
     if (index >= 0) tags.splice(index, 1); else tags.push(tag);
-    this.setData({ tags });
+    this.setData({ tags }, () => this._remember());
   },
 
   save(goAgain) {
@@ -446,6 +514,7 @@ Page({
         return;
       }
       wx.showToast({ title: '已保存', icon: 'success' });
+      this._remember();
       if (goAgain) {
         this.setData({ amountInput: '', amountDisplay: '0.00', note: '', tags: [], editingId: '' });
       } else {
