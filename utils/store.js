@@ -21,6 +21,67 @@ const ACCOUNT_GROUPS = [
 
 let idCounter = 0;
 
+// 单条记录对各账户余额的影响（单位：分）。转账会同时影响转出与转入账户。
+function recordBalanceEffects(row, resolveAccount) {
+  const amount = Number(row.amount) || 0;
+  const effects = [];
+  if (row.type === 'transfer') {
+    const from = resolveAccount(row.accountId, row.account);
+    const to = resolveAccount(row.toAccountId, row.toAccount);
+    if (from) effects.push({ accountId: from.id, delta: -amount, isIncome: false });
+    if (to && (!from || to.id !== from.id)) effects.push({ accountId: to.id, delta: amount, isIncome: true });
+    return effects;
+  }
+  const account = resolveAccount(row.accountId, row.account);
+  if (!account) return effects;
+  let delta = row.type === 'income' ? amount : -amount;
+  if (row.type === 'loan' && (row.category === '借入' || row.category === '收款')) delta = amount;
+  effects.push({ accountId: account.id, delta, isIncome: delta > 0 });
+  return effects;
+}
+
+// 汇总所有流水对账户的净变动与逐笔明细
+function buildBalanceContext(records, items) {
+  const byId = {};
+  const byName = {};
+  items.forEach(item => {
+    byId[item.id] = item;
+    if (item.name) byName[item.name] = item;
+  });
+  const resolveAccount = (id, name) => {
+    if (id && byId[id]) return byId[id];
+    if (name && byName[name]) return byName[name];
+    return null;
+  };
+  const stats = {};
+  const flows = {};
+  const ensure = id => {
+    if (!stats[id]) {
+      stats[id] = { net: 0, totalIn: 0, totalOut: 0 };
+      flows[id] = [];
+    }
+  };
+  records.forEach(row => {
+    recordBalanceEffects(row, resolveAccount).forEach(effect => {
+      ensure(effect.accountId);
+      const stat = stats[effect.accountId];
+      stat.net += effect.delta;
+      if (effect.delta >= 0) stat.totalIn += Math.abs(effect.delta);
+      else stat.totalOut += Math.abs(effect.delta);
+      flows[effect.accountId].push({ row, delta: effect.delta, isIncome: effect.delta >= 0 });
+    });
+  });
+  return { byId, byName, stats, flows };
+}
+
+function compareFlowAsc(a, b) {
+  const ra = a.row;
+  const rb = b.row;
+  if (ra.date !== rb.date) return ra.date < rb.date ? -1 : 1;
+  if ((ra.time || '') !== (rb.time || '')) return (ra.time || '') < (rb.time || '') ? -1 : 1;
+  return (ra.createdAt || 0) - (rb.createdAt || 0);
+}
+
 function createLocalRecordStore() {
   return {
     // ---------- 记录 ----------
@@ -94,7 +155,14 @@ function createLocalRecordStore() {
           wx.setStorageSync(SEEDED_KEY, true);
         }
         if (!Array.isArray(wx.getStorageSync(ACCOUNT_ITEMS_KEY))) {
-          writeAccountItems(buildDemoAccountItems());
+          const demoItems = buildDemoAccountItems();
+          const ctx = buildBalanceContext(readRecords(), demoItems);
+          // 账户 balance 存放期初余额，扣除演示流水影响后当前余额仍与设计稿一致
+          demoItems.forEach(item => {
+            const stat = ctx.stats[item.id];
+            if (stat) item.balance = (Number(item.balance) || 0) - stat.net;
+          });
+          writeAccountItems(demoItems);
         }
         if (!Array.isArray(wx.getStorageSync(PLANS_KEY))) {
           writePlans(buildDemoPlans());
@@ -108,17 +176,24 @@ function createLocalRecordStore() {
       return Promise.resolve({ data: ACCOUNT_GROUPS, error: null });
     },
 
-    // 分组聚合视图（供账户页展示/管理）
+    // 分组聚合视图（供账户页展示/管理），余额含流水统计
     getAccounts() {
-      return safely(() => ({ data: aggregateAccounts(readAccountItems()), error: null }));
+      return safely(() => {
+        const items = readAccountItems();
+        const ctx = buildBalanceContext(readRecords(), items);
+        return { data: aggregateAccounts(items, ctx), error: null };
+      });
     },
 
-    // 扁平账户列表（供记账选账户），带分组名；常用优先
+    // 扁平账户列表（供记账选账户），带分组名与统计后余额；常用优先
     getAccountList() {
       return safely(() => {
+        const items = readAccountItems();
+        const ctx = buildBalanceContext(readRecords(), items);
         const groupMap = {};
         ACCOUNT_GROUPS.forEach(g => { groupMap[g.id] = g.name; });
-        const list = readAccountItems().map(item => Object.assign({}, item, {
+        const list = items.map(item => Object.assign({}, item, {
+          balance: computedBalance(item, ctx),
           groupName: groupMap[item.groupId] || '其他'
         }));
         list.sort((a, b) => {
@@ -136,6 +211,58 @@ function createLocalRecordStore() {
       return safely(() => {
         const target = readAccountItems().filter(item => item.id === String(id))[0] || null;
         return { data: target, error: null };
+      });
+    },
+
+    // 账户当前余额统计（期初余额 + 关联流水净额）
+    getAccountBalance(id) {
+      return safely(() => {
+        const ctx = buildBalanceContext(readRecords(), readAccountItems());
+        const account = ctx.byId[String(id)];
+        if (!account) return { data: null, error: null };
+        const stat = ctx.stats[account.id] || { net: 0, totalIn: 0, totalOut: 0 };
+        const opening = Number(account.balance) || 0;
+        return {
+          data: {
+            opening,
+            current: opening + stat.net,
+            totalIn: stat.totalIn,
+            totalOut: stat.totalOut
+          },
+          error: null
+        };
+      });
+    },
+
+    // 账户流水逐笔余额、月度余额统计（按时间正序累计）
+    getAccountFlowSummary(id) {
+      return safely(() => {
+        const ctx = buildBalanceContext(readRecords(), readAccountItems());
+        const account = ctx.byId[String(id)];
+        if (!account) return { data: null, error: null };
+        const stat = ctx.stats[account.id] || { net: 0, totalIn: 0, totalOut: 0 };
+        const opening = Number(account.balance) || 0;
+        let running = opening;
+        const flows = (ctx.flows[account.id] || []).slice().sort(compareFlowAsc).map(flow => {
+          running += flow.delta;
+          return {
+            row: flow.row,
+            delta: flow.delta,
+            isIncome: flow.delta >= 0,
+            balanceAfter: running
+          };
+        });
+        return {
+          data: {
+            account,
+            opening,
+            current: running,
+            totalIn: stat.totalIn,
+            totalOut: stat.totalOut,
+            flows
+          },
+          error: null
+        };
       });
     },
 
@@ -180,9 +307,12 @@ function createLocalRecordStore() {
           next.groupId = src.groupId;
         }
         if (Object.prototype.hasOwnProperty.call(src, 'balance')) {
-          const balance = normalizeSignedAmount(src.balance);
-          if (balance === null) return { data: null, error: { code: 'INVALID_AMOUNT', message: '请输入有效余额' } };
-          next.balance = balance;
+          // 编辑页填写的是「当前余额」，扣掉已有流水净额后存为期初余额
+          const currentBalance = normalizeSignedAmount(src.balance);
+          if (currentBalance === null) return { data: null, error: { code: 'INVALID_AMOUNT', message: '请输入有效余额' } };
+          const ctx = buildBalanceContext(readRecords(), items);
+          const stat = ctx.stats[String(id)];
+          next.balance = currentBalance - (stat ? stat.net : 0);
         }
         if (Object.prototype.hasOwnProperty.call(src, 'color')) next.color = normalizeText(src.color, 16) || next.color;
         if (Object.prototype.hasOwnProperty.call(src, 'icon')) next.icon = normalizeText(src.icon, 4) || next.icon;
@@ -462,7 +592,12 @@ function isValidRecord(item) {
     && typeof item.category === 'string';
 }
 
-function aggregateAccounts(items) {
+function computedBalance(item, ctx) {
+  const stat = ctx.stats[item.id];
+  return (Number(item.balance) || 0) + (stat ? stat.net : 0);
+}
+
+function aggregateAccounts(items, ctx) {
   return ACCOUNT_GROUPS.map(group => {
     const rows = items.filter(item => item.groupId === group.id).sort((a, b) => (a.order || 0) - (b.order || 0));
     return {
@@ -470,11 +605,11 @@ function aggregateAccounts(items) {
       name: group.name,
       icon: group.icon,
       color: group.color,
-      total: rows.reduce((sum, it) => sum + (Number(it.balance) || 0), 0),
+      total: rows.reduce((sum, it) => sum + computedBalance(it, ctx), 0),
       items: rows.map(it => ({
         id: it.id,
         name: it.name,
-        balance: it.balance,
+        balance: computedBalance(it, ctx),
         color: it.color || group.color,
         icon: it.icon || group.icon,
         favorite: !!it.favorite,

@@ -31,13 +31,14 @@ Page({
     });
     if (opts.id) {
       this.setData({ editingId: opts.id });
-      recordStore.getAccountById(opts.id).then(result => {
-        const acc = result.data;
+      Promise.all([recordStore.getAccountById(opts.id), recordStore.getAccountBalance(opts.id)]).then(values => {
+        const acc = values[0].data;
         if (!acc) return;
+        const current = values[1].data ? values[1].data.current : acc.balance;
         const idx = store.ACCOUNT_GROUPS.findIndex(g => g.id === acc.groupId);
         this.setData({
           name: acc.name,
-          balance: store.formatMoney(acc.balance),
+          balance: (current < 0 ? '-' : '') + store.formatMoney(Math.abs(current)),
           groupId: acc.groupId,
           groupIndex: idx < 0 ? 0 : idx,
           groupName: idx < 0 ? '现金' : store.ACCOUNT_GROUPS[idx].name,

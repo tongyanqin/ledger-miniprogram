@@ -27,14 +27,9 @@ function styleFor(row) {
   return { icon: '⊙', color: '#ff8a4c' };
 }
 
-function signedAmount(row) {
-  return row.type === 'income' ? row.amount : -row.amount;
-}
-
-function compareRows(a, b) {
-  if (a.date !== b.date) return a.date > b.date ? -1 : 1;
-  if (a.time !== b.time) return (a.time || '') > (b.time || '') ? -1 : 1;
-  return (b.createdAt || 0) - (a.createdAt || 0);
+function moneyText(cents) {
+  const value = Number(cents) || 0;
+  return (value < 0 ? '-' : '') + store.formatMoney(Math.abs(value));
 }
 
 Page({
@@ -65,50 +60,50 @@ Page({
 
   loadDetail() {
     const id = this.data.accountId;
-    Promise.all([recordStore.getAccountById(id), recordStore.list()]).then(values => {
-      const account = values[0].data;
-      const allRecords = Array.isArray(values[1].data) ? values[1].data : [];
-      if (!account) {
+    recordStore.getAccountFlowSummary(id).then(result => {
+      const summary = result.data;
+      if (!result.error && !summary) {
         wx.showToast({ title: '账户不存在', icon: 'none' });
         return;
       }
-      const matched = allRecords.filter(row => {
-        return row.accountId ? row.accountId === id : row.account === account.name;
-      }).sort(compareRows);
+      if (result.error || !summary) return;
+      const account = summary.account;
+      // 流水已按时间正序累计出每笔之后的账户余额
+      const flows = summary.flows || [];
 
       const byMonth = {};
-      matched.forEach(row => {
-        const key = row.date.slice(0, 7);
+      const monthEndBalance = {};
+      flows.forEach(flow => {
+        const key = flow.row.date.slice(0, 7);
         if (!byMonth[key]) byMonth[key] = [];
-        byMonth[key].push(row);
+        byMonth[key].push(flow);
+        monthEndBalance[key] = flow.balanceAfter;
       });
 
-      let running = Number(account.balance) || 0;
-      const monthDelta = {};
       const keys = Object.keys(byMonth).sort().reverse();
       const months = keys.map((key, monthIndex) => {
-        const monthRows = byMonth[key].slice().sort(compareRows);
-        const monthEnd = running;
+        const monthFlows = byMonth[key];
         let inflow = 0;
         let outflow = 0;
-        const rows = monthRows.map(row => {
-          if (row.type === 'income') inflow += row.amount; else outflow += row.amount;
+        const rows = monthFlows.slice().reverse().map(flow => {
+          const row = flow.row;
+          if (flow.isIncome) inflow += Math.abs(flow.delta); else outflow += Math.abs(flow.delta);
           const style = styleFor(row);
-          const balanceAfter = running;
-          running -= signedAmount(row);
+          const peerAccount = row.type === 'transfer'
+            ? (flow.isIncome ? row.account : (row.toAccount || row.account))
+            : (row.account || account.name);
           return {
             id: row.id,
             title: row.note || row.category || '其他',
             icon: style.icon,
             color: style.color,
             timeText: row.date.slice(5).replace('-', '/') + ' ' + (row.time || ''),
-            accountText: row.account || account.name,
-            amountText: (row.type === 'income' ? '+' : '-') + store.formatMoney(row.amount),
-            isIncome: row.type === 'income',
-            balanceText: store.formatMoney(balanceAfter)
+            accountText: peerAccount || account.name,
+            amountText: (flow.isIncome ? '+' : '-') + store.formatMoney(Math.abs(row.amount)),
+            isIncome: flow.isIncome,
+            balanceText: moneyText(flow.balanceAfter)
           };
         });
-        monthDelta[key] = inflow - outflow;
         const parts = key.split('-');
         return {
           key,
@@ -116,14 +111,11 @@ Page({
           year: parts[0],
           inText: store.formatMoney(inflow),
           outText: store.formatMoney(outflow),
-          balanceText: store.formatMoney(monthEnd),
+          balanceText: moneyText(monthEndBalance[key]),
           expanded: monthIndex === 0,
           rows
         };
       });
-
-      const totalIn = matched.reduce((sum, row) => sum + (row.type === 'income' ? row.amount : 0), 0);
-      const totalOut = matched.reduce((sum, row) => sum + (row.type === 'income' ? 0 : row.amount), 0);
 
       const tail = account.name.match(/(\d{3,6})$/);
       const group = store.ACCOUNT_GROUPS.filter(item => item.id === account.groupId)[0];
@@ -132,11 +124,13 @@ Page({
 
       this.series = [];
       const now = new Date();
-      let chartBalance = running;
+      let chartBalance = Number(summary.opening) || 0;
       for (let i = 11; i >= 0; i -= 1) {
         const date = new Date(now.getFullYear(), now.getMonth() - i, 1);
         const key = date.getFullYear() + '-' + store.pad(date.getMonth() + 1);
-        chartBalance += monthDelta[key] || 0;
+        if (Object.prototype.hasOwnProperty.call(monthEndBalance, key)) {
+          chartBalance = monthEndBalance[key];
+        }
         this.series.push(chartBalance);
       }
 
@@ -144,9 +138,9 @@ Page({
         accountName: account.name,
         accountTitle: titleName,
         subtitle,
-        balanceText: store.formatMoney(Number(account.balance) || 0),
-        totalInText: store.formatMoney(totalIn),
-        totalOutText: store.formatMoney(totalOut),
+        balanceText: moneyText(summary.current),
+        totalInText: store.formatMoney(summary.totalIn),
+        totalOutText: store.formatMoney(summary.totalOut),
         months
       }, () => this.drawChart());
     });
