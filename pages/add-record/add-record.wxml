@@ -1,5 +1,5 @@
 <view class="page">
-  <view class="header" style="padding-top:{{statusBarHeight}}px">
+  <view class="header {{isPairType ? 'pair' : ''}}" style="padding-top:{{statusBarHeight}}px">
     <view class="nav">
       <view class="nav-back" bindtap="onBack">‹</view>
       <view class="book-name">日常账本 <text class="caret">▾</text></view>
@@ -19,16 +19,16 @@
     </view>
   </view>
 
-  <view class="body">
-    <view class="amount-card">
+  <view class="body {{isPairType ? 'pair' : ''}}">
+    <view class="amount-card {{isPairType ? 'pair' : ''}}">
       <view class="amount-category">
-        <view class="category-badge">⊙</view>
+        <view class="category-badge {{isPairType ? 'pair-badge' : ''}}">{{isPairType ? (formType === 'transfer' ? '⊖' : '¥') : '⊙'}}</view>
         <text class="category-name">{{category}}</text>
       </view>
       <view class="amount-value {{amountInput === '' ? 'placeholder' : ''}}">{{amountDisplay}}</view>
     </view>
 
-    <view class="category-grid">
+    <view class="category-grid" wx:if="{{!isPairType}}">
       <view
         class="category-item {{category === item.id ? 'active' : ''}}"
         wx:for="{{categories}}"
@@ -41,7 +41,26 @@
       </view>
     </view>
 
-    <view class="note-row">
+    <view class="pair-grid" wx:else>
+      <view
+        class="pair-category-item {{category === item.id ? 'active' : ''}}"
+        wx:for="{{categories}}"
+        wx:key="id"
+        data-name="{{item.id}}"
+        bindtap="onCategoryTap"
+      >
+        <view class="pair-category-icon {{category === item.id ? 'active' : ''}}">{{item.icon}}</view>
+        <text class="pair-category-label">{{item.id}}</text>
+      </view>
+    </view>
+
+    <view class="pair-account-row" wx:if="{{isPairType}}">
+      <view class="pair-account" data-side="from" bindtap="onPairAccountTap">{{fromName || '选择账户'}}</view>
+      <view class="pair-swap" bindtap="onPairSwap">{{formType === 'transfer' ? '⇄' : '›'}}</view>
+      <view class="pair-account right" data-side="to" bindtap="onPairAccountTap">{{toName || '选择账户'}}</view>
+    </view>
+
+    <view class="note-row {{isPairType ? 'plain' : ''}}">
       <input
         class="note-input"
         placeholder="输入备注..."
@@ -57,11 +76,19 @@
           <text>今天 {{time}}</text>
         </picker>
       </view>
-      <view class="tag-pill account-pill" bindtap="onAccountTap">
-        <view class="account-dot" wx:if="{{accountId}}"></view>
-        <text>{{accountName}}</text>
-      </view>
-      <view class="tag-pill" wx:for="{{['自己','商家']}}" wx:key="*this" data-tag="{{item}}" bindtap="toggleTag">{{item}}</view>
+      <block wx:if="{{isPairType}}">
+        <view class="tag-pill" bindtap="onPairTagTap">{{tags.length ? tags[0] : '标签'}}</view>
+        <picker wx:if="{{formType === 'loan'}}" mode="date" value="{{repayDate}}" bindchange="onRepayDateChange">
+          <view class="tag-pill {{repayDate ? 'filled' : ''}}">{{repayDate ? '还款日 ' + repayDate : '还款日'}}</view>
+        </picker>
+      </block>
+      <block wx:else>
+        <view class="tag-pill account-pill" bindtap="onAccountTap">
+          <view class="account-dot" wx:if="{{accountId}}"></view>
+          <text>{{accountName}}</text>
+        </view>
+        <view class="tag-pill" wx:for="{{['自己','商家']}}" wx:key="*this" data-tag="{{item}}" bindtap="toggleTag">{{item}}</view>
+      </block>
       <view class="tag-pill camera-pill" bindtap="onFeature" data-name="拍照">⌷</view>
     </view>
 
@@ -69,21 +96,15 @@
   </view>
 
   <view class="keyboard">
-    <view class="key-row" wx:for="{{keyboard}}" wx:key="*this">
-      <view
-        class="key {{item === '+' || item === '-' || item === '×' || item === '=' ? 'op' : ''}}"
-        wx:for="{{item}}"
-        wx:for-item="key"
-        wx:key="*this"
-        data-key="{{key}}"
-        bindtap="onKeyTap"
-      >{{key}}</view>
-      <view class="key key-special" wx:if="{{index === 2}}" bindtap="onBackspace">⌫</view>
-      <view class="key key-again" wx:if="{{index === 1}}" bindtap="onSaveAgain">再记</view>
-    </view>
-    <view class="key-row last-row">
-      <view class="key key-save" bindtap="onSave">保存</view>
-    </view>
+    <view class="key key-save" bindtap="onSave">保存</view>
+    <view
+      class="key {{item === '+' || item === '-' || item === '×' || item === '=' ? 'op' : ''}} {{item === '⌫' || item === '再记' ? 'key-special' : ''}}"
+      wx:for="{{keyboard}}"
+      wx:for-item="key"
+      wx:key="*this"
+      data-key="{{key}}"
+      bindtap="onKeyTap"
+    >{{key}}</view>
   </view>
 
   <!-- 选择账户弹窗 -->
@@ -91,7 +112,7 @@
   <view class="picker-panel {{showAccountPicker ? 'show' : ''}}" wx:if="{{showAccountPicker}}">
     <view class="picker-head" style="padding-top:{{statusBarHeight}}px">
       <view class="picker-close" bindtap="onCloseAccountPicker">⌄</view>
-      <view class="picker-title">选择账户</view>
+      <view class="picker-title">{{accountPickerTitle}}</view>
       <view class="picker-tools">
         <view class="picker-tool search-tool">
           <input

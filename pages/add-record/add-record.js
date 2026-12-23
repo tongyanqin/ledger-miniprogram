@@ -25,16 +25,17 @@ const CATEGORIES = {
     { id: '全部', icon: '⊞', color: '#7b8494' }
   ],
   transfer: [
-    { id: '转出', icon: '↗', color: '#8e7cf0' },
-    { id: '转入', icon: '↙', color: '#8e7cf0' },
-    { id: '信用卡还款', icon: '¥', color: '#7b8494' },
-    { id: '全部', icon: '⊞', color: '#7b8494' }
+    { id: '转账', icon: '⊖', color: '#6a7fc0' },
+    { id: '投资', icon: '↗', color: '#6a7fc0' },
+    { id: '赎回', icon: '↩', color: '#6a7fc0' },
+    { id: '存钱', icon: '¥', color: '#6a7fc0' },
+    { id: '取钱', icon: '¥', color: '#6a7fc0' }
   ],
   loan: [
-    { id: '借出', icon: '↗', color: '#3fbf8f' },
-    { id: '借入', icon: '↙', color: '#3fbf8f' },
-    { id: '还款', icon: '↩', color: '#7b8494' },
-    { id: '全部', icon: '⊞', color: '#7b8494' }
+    { id: '借入', icon: '¥', color: '#6a7fc0' },
+    { id: '借出', icon: '¥', color: '#6a7fc0' },
+    { id: '还款', icon: '↩', color: '#6a7fc0' },
+    { id: '收款', icon: '¥', color: '#6a7fc0' }
   ]
 };
 
@@ -46,10 +47,10 @@ const TYPE_TABS = [
 ];
 
 const KEYBOARD = [
-  ['1', '2', '3', '+'],
-  ['4', '5', '6', '-'],
-  ['7', '8', '9', '×'],
-  ['¥', '0', '.', '=']
+  '1', '2', '3', '+', '⌫',
+  '4', '5', '6', '-', '再记',
+  '7', '8', '9', '×',
+  '¥', '0', '.', '='
 ];
 
 Page({
@@ -79,7 +80,16 @@ Page({
     showAccountPicker: false,
     accountSearch: '',
     filteredAccounts: [],
-    sortBy: 'default'
+    sortBy: 'default',
+    // 转账/借贷双账户
+    isPairType: false,
+    fromName: '',
+    fromAccountId: '',
+    toName: '',
+    toAccountId: '',
+    accountPickerTarget: 'single',
+    accountPickerTitle: '选择账户',
+    repayDate: ''
   },
 
   onLoad(options) {
@@ -129,12 +139,75 @@ Page({
         const preset = list.filter(item => item.id === this.data.accountId)[0];
         if (preset) patch.accountName = preset.name;
       }
+      if (!this.data.fromName && !this.data.editingId) {
+        const from = favoriteAccounts[0] || list[0];
+        const to = list.filter(item => item.name.indexOf('招行朝朝盈') >= 0)[0]
+          || favoriteAccounts[1] || list[1] || from;
+        if (from) {
+          patch.fromName = from.name;
+          patch.fromAccountId = from.id;
+        }
+        if (to) {
+          patch.toName = to.name;
+          patch.toAccountId = to.id;
+        }
+      }
       this.setData(patch);
     });
   },
 
   onAccountTap() {
-    this.setData({ showAccountPicker: true, accountSearch: '', sortBy: 'default', filteredAccounts: this.data.accountList });
+    this.setData({
+      showAccountPicker: true,
+      accountPickerTarget: 'single',
+      accountPickerTitle: '选择账户',
+      accountSearch: '',
+      sortBy: 'default',
+      filteredAccounts: this.data.accountList
+    });
+  },
+
+  onPairAccountTap(event) {
+    const target = event.currentTarget.dataset.side || 'from';
+    const title = this.data.formType === 'transfer'
+      ? (target === 'from' ? '选择转出账户' : '选择转入账户')
+      : (target === 'from' ? '选择借款方/对方账户' : '选择收付款账户');
+    this.setData({
+      showAccountPicker: true,
+      accountPickerTarget: target,
+      accountPickerTitle: title,
+      accountSearch: '',
+      sortBy: 'default',
+      filteredAccounts: this.data.accountList
+    });
+  },
+
+  onPairSwap() {
+    this.setData({
+      fromName: this.data.toName,
+      fromAccountId: this.data.toAccountId,
+      toName: this.data.fromName,
+      toAccountId: this.data.fromAccountId
+    });
+  },
+
+  onPairTagTap() {
+    wx.showActionSheet({
+      itemList: ['自己', '家人', '商家', '报销', '清除标签'],
+      success: res => {
+        if (res.tapIndex === 4) {
+          this.setData({ tags: [] });
+          return;
+        }
+        const tag = ['自己', '家人', '商家', '报销'][res.tapIndex];
+        this.setData({ tags: [tag] });
+      },
+      fail: () => {}
+    });
+  },
+
+  onRepayDateChange(event) {
+    this.setData({ repayDate: event.detail.value });
   },
 
   onCloseAccountPicker() {
@@ -160,7 +233,14 @@ Page({
   onSelectAccount(event) {
     const id = event.currentTarget.dataset.id || '';
     const name = event.currentTarget.dataset.name || '不使用账户';
-    this.setData({ accountId: id, accountName: name, accountSelected: true, showAccountPicker: false });
+    const target = this.data.accountPickerTarget;
+    if (target === 'from') {
+      this.setData({ fromName: name, fromAccountId: id, showAccountPicker: false });
+    } else if (target === 'to') {
+      this.setData({ toName: name, toAccountId: id, showAccountPicker: false });
+    } else {
+      this.setData({ accountId: id, accountName: name, accountSelected: true, showAccountPicker: false });
+    }
   },
 
   onAddAccount() {
@@ -172,9 +252,23 @@ Page({
       if (result.error || !Array.isArray(result.data)) return;
       const target = result.data.filter(item => item.id === id)[0];
       if (!target) return;
-      const categories = CATEGORIES[target.type] || CATEGORIES.expense;
-      this.setData({
-        formType: target.type,
+      const formType = target.type || 'expense';
+      const categories = CATEGORIES[formType] || CATEGORIES.expense;
+      const pairPatch = formType === 'transfer'
+        ? {
+          fromName: target.account || '',
+          fromAccountId: target.accountId || '',
+          toName: target.toAccount || ''
+        }
+        : (formType === 'loan' ? {
+          fromName: target.borrower || '',
+          toName: target.account || '',
+          toAccountId: target.accountId || '',
+          repayDate: target.repayDate || ''
+        } : {});
+      this.setData(Object.assign({
+        formType,
+        isPairType: formType === 'transfer' || formType === 'loan',
         categories,
         category: target.category,
         amountInput: store.formatMoney(target.amount),
@@ -184,14 +278,20 @@ Page({
         time: target.time || store.nowTimeText(),
         accountId: target.accountId || '',
         accountName: target.account || '不使用账户'
-      });
+      }, pairPatch));
     });
   },
 
   onTypeTap(event) {
     const type = event.currentTarget.dataset.type;
     const categories = CATEGORIES[type] || CATEGORIES.expense;
-    this.setData({ formType: type, categories, category: categories[0].id, formError: '' });
+    this.setData({
+      formType: type,
+      isPairType: type === 'transfer' || type === 'loan',
+      categories,
+      category: categories[0].id,
+      formError: ''
+    });
   },
 
   onCategoryTap(event) {
@@ -200,6 +300,8 @@ Page({
 
   onKeyTap(event) {
     const key = event.currentTarget.dataset.key;
+    if (key === '⌫') { this.onBackspace(); return; }
+    if (key === '再记') { this.onSaveAgain(); return; }
     let expr = this.data.amountInput;
     let display = expr;
 
@@ -316,10 +418,21 @@ Page({
       note: this.data.note,
       tags: this.data.tags,
       date: this.data.date,
-      time: this.data.time,
-      account: hasAccount ? this.data.accountName : '',
-      accountId: this.data.accountId
+      time: this.data.time
     };
+    if (this.data.formType === 'transfer') {
+      payload.account = this.data.fromName || '';
+      payload.accountId = this.data.fromAccountId || '';
+      payload.toAccount = this.data.toName || '';
+    } else if (this.data.formType === 'loan') {
+      payload.account = this.data.toName || '';
+      payload.accountId = this.data.toAccountId || '';
+      payload.borrower = this.data.fromName || '';
+      payload.repayDate = this.data.repayDate || '';
+    } else {
+      payload.account = hasAccount ? this.data.accountName : '';
+      payload.accountId = this.data.accountId;
+    }
 
     const request = this.data.editingId === ''
       ? recordStore.create(payload)

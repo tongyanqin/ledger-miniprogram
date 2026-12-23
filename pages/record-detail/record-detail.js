@@ -23,10 +23,15 @@ const CATEGORY_STYLE = {
   '转出': { icon: '⇄', color: '#6a7fc0' },
   '转入': { icon: '⇄', color: '#6a7fc0' },
   '转账': { icon: '⇄', color: '#6a7fc0' },
+  '投资': { icon: '↗', color: '#6a7fc0' },
+  '赎回': { icon: '↩', color: '#6a7fc0' },
+  '存钱': { icon: '¥', color: '#6a7fc0' },
+  '取钱': { icon: '¥', color: '#6a7fc0' },
   '信用卡还款': { icon: '¥', color: '#6a7fc0' },
   '借出': { icon: '¥', color: '#6a7fc0' },
   '借入': { icon: '¥', color: '#6a7fc0' },
-  '还款': { icon: '↩', color: '#6a7fc0' }
+  '还款': { icon: '↩', color: '#6a7fc0' },
+  '收款': { icon: '¥', color: '#6a7fc0' }
 };
 
 function formatDateTime(dateText, timeText) {
