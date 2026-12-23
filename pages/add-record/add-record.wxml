@@ -1,5 +1,6 @@
 <view class="page">
   <view class="header {{isPairType ? 'pair' : ''}}" style="padding-top:{{statusBarHeight}}px">
+    <image class="header-bg" wx:if="{{isPairType}}" src="/assets/header-bg.jpg" mode="aspectFill" />
     <view class="nav">
       <view class="nav-back" bindtap="onBack">‹</view>
       <view class="book-name">日常账本 <text class="caret">▾</text></view>
