@@ -383,6 +383,10 @@ function toRow(source, isCreate) {
   if (isCreate || hasOwn('tags')) {
     data.tags = Array.isArray(src.tags) ? src.tags.slice(0, 6).map(tag => normalizeText(tag, 12)).filter(Boolean) : [];
   }
+  // 四类详情扩展字段（转账/借贷/来源/商家等），仅在提供时写入
+  ['toAccount', 'borrower', 'repayDate', 'merchant', 'reimburse', 'source', 'person', 'bookName'].forEach(key => {
+    if (isCreate || hasOwn(key)) data[key] = normalizeText(src[key], 40);
+  });
   return { data, error: null };
 }
 

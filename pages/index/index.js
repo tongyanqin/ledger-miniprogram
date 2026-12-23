@@ -224,7 +224,7 @@ Page({
   onRecordTap(event) {
     const id = event.currentTarget.dataset.id;
     if (!id) return;
-    wx.navigateTo({ url: '/pages/add-record/add-record?id=' + id });
+    wx.navigateTo({ url: '/pages/record-detail/record-detail?id=' + id });
   },
 
   closePromo() {

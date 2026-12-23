@@ -277,5 +277,11 @@ Page({
       url: '/pages/add-record/add-record?accountId=' + this.data.accountId
         + '&accountName=' + encodeURIComponent(this.data.accountName)
     });
+  },
+
+  onRecordTap(event) {
+    const id = event.currentTarget.dataset.id;
+    if (!id) return;
+    wx.navigateTo({ url: '/pages/record-detail/record-detail?id=' + id });
   }
 });

@@ -10,7 +10,8 @@
     "pages/account-edit/account-edit",
     "pages/account-detail/account-detail",
     "pages/add-plan/add-plan",
-    "pages/services/services"
+    "pages/services/services",
+    "pages/record-detail/record-detail"
   ],
   "window": {
     "navigationStyle": "custom",

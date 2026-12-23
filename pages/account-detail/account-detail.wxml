@@ -45,7 +45,14 @@
           <text class="month-arrow {{item.expanded ? 'up' : ''}}">⌄</text>
         </view>
         <view class="rows" wx:if="{{item.expanded}}">
-          <view class="row" wx:for="{{item.rows}}" wx:for-item="row" wx:key="id">
+          <view
+            class="row"
+            wx:for="{{item.rows}}"
+            wx:for-item="row"
+            wx:key="id"
+            data-id="{{row.id}}"
+            bindtap="onRecordTap"
+          >
             <view class="row-icon" style="background:{{row.color}}">{{row.icon}}</view>
             <view class="row-main">
               <view class="row-title">{{row.title}}</view>

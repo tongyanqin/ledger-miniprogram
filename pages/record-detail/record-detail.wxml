@@ -1,0 +1,50 @@
+<view class="page">
+  <view class="header" style="padding-top:{{statusBarHeight}}px">
+    <view class="nav">
+      <view class="nav-back" bindtap="onBack">‹</view>
+      <text class="title">{{title}}</text>
+      <view class="nav-placeholder"></view>
+    </view>
+  </view>
+
+  <view class="content" wx:if="{{!loading}}">
+    <view class="hero card">
+      <view class="hero-icon" style="background:{{heroColor}}">{{heroIcon}}</view>
+      <text class="hero-label">{{heroLabel}}</text>
+      <text class="hero-amount {{isIncome ? 'income' : ''}}">{{amountText}}</text>
+    </view>
+
+    <view class="rows card">
+      <view class="row" wx:for="{{rows}}" wx:key="label">
+        <text class="row-label">{{item.label}}</text>
+        <text class="row-value">{{item.value}}</text>
+      </view>
+    </view>
+
+    <view class="single card">
+      <text class="row-label">来源</text>
+      <text class="row-value">{{sourceText}}</text>
+    </view>
+
+    <view class="single note-card card">
+      <text class="note-text {{hasNote ? '' : 'ph'}}">{{noteText}}</text>
+    </view>
+
+    <view class="meta">
+      <view>账本：{{bookName}}</view>
+      <view>记录人：{{person}}</view>
+      <view>记录时间：{{createdText}}</view>
+      <view class="meta-tip">仅记录人允许编辑该账单</view>
+    </view>
+  </view>
+
+  <view class="actions">
+    <view class="act" bindtap="onEdit">编辑</view>
+    <view class="act-line"></view>
+    <view class="act" bindtap="onCopy">复制</view>
+    <view class="act-line"></view>
+    <view class="act" bindtap="onDelete">删除</view>
+    <view class="act-line"></view>
+    <view class="act" bindtap="onFourth">{{fourthText}}</view>
+  </view>
+</view>
