@@ -7,6 +7,7 @@ const ACCOUNT_ITEMS_KEY = 'mini-ledger-account-items-v3';
 const PLANS_KEY = 'mini-ledger-plans-v1';
 const SEEDED_KEY = 'mini-ledger-seeded-v2';
 const LAST_OPTIONS_KEY = 'mini-ledger-last-options-v1';
+const MY_SERVICES_KEY = 'mini-ledger-my-services-v1';
 
 const TYPES = ['expense', 'income', 'transfer', 'loan'];
 
@@ -143,7 +144,14 @@ function createLocalRecordStore() {
     clear() {
       return safely(() => {
         wx.removeStorageSync(RECORDS_KEY);
+        wx.removeStorageSync(ACCOUNT_ITEMS_KEY);
+        wx.removeStorageSync(PLANS_KEY);
+        wx.removeStorageSync(MY_SERVICES_KEY);
         wx.removeStorageSync(LAST_OPTIONS_KEY);
+        // 写入空集合并标记已初始化，避免重新编译后再次灌入演示数据
+        writeRecords([]);
+        writeAccountItems([]);
+        writePlans([]);
         wx.setStorageSync(SEEDED_KEY, true);
         return { data: { cleared: true }, error: null };
       });
@@ -598,7 +606,7 @@ function writeRecords(records) {
 
 function readAccountItems() {
   const value = wx.getStorageSync(ACCOUNT_ITEMS_KEY);
-  return Array.isArray(value) && value.length ? value : buildDemoAccountItems();
+  return Array.isArray(value) ? value : buildDemoAccountItems();
 }
 
 function writeAccountItems(items) {

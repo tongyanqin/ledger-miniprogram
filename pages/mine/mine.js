@@ -50,8 +50,8 @@ Page({
 
   handleClear() {
     wx.showModal({
-      title: '清空所有记录',
-      content: '本机保存的所有账目将被删除，且不可恢复。确定继续吗？',
+      title: '清空所有数据',
+      content: '本机保存的账目、账户、计划、服务设置与上次选择都将被删除，且不可恢复。确定继续吗？',
       confirmText: '清空',
       confirmColor: '#ff4d4f',
       success: result => {
@@ -63,6 +63,7 @@ Page({
           }
           wx.showToast({ title: '已清空', icon: 'success' });
           this.loadSummary();
+          setTimeout(() => wx.reLaunch({ url: '/pages/index/index' }), 600);
         });
       }
     });
