@@ -1,0 +1,98 @@
+<view class="page">
+  <view class="header" style="padding-top:{{statusBarHeight}}px">
+    <view class="nav">
+      <view class="nav-back" bindtap="onBack">‹</view>
+      <view class="type-switch">
+        <view class="switch-tab {{type === 'expense' ? 'active' : ''}}" data-type="expense" bindtap="onTypeTap">支出</view>
+        <view class="switch-tab {{type === 'income' ? 'active' : ''}}" data-type="income" bindtap="onTypeTap">收入</view>
+      </view>
+      <view class="nav-actions" style="margin-right:{{navRightPad}}px">
+        <view class="nav-btn search-btn" bindtap="onToggleSearch">⌕</view>
+        <view class="nav-btn more-btn" bindtap="onToggleMore">···</view>
+      </view>
+    </view>
+    <view class="search-row" wx:if="{{showSearch}}">
+      <input
+        class="search-input"
+        placeholder="搜索类别"
+        placeholder-class="search-ph"
+        value="{{keyword}}"
+        bindinput="onSearchInput"
+        focus="{{showSearch}}"
+        confirm-type="search"
+      />
+    </view>
+    <view class="more-menu" wx:if="{{showMore}}">
+      <view class="more-item" bindtap="onToggleSort">{{sortMode === 'default' ? '按名称排序' : '恢复默认排序'}}</view>
+      <view class="more-item" bindtap="onResetDefault">恢复默认分类</view>
+    </view>
+  </view>
+
+  <view class="content">
+    <view class="list-card">
+      <view
+        class="cat-row"
+        wx:for="{{visibleList}}"
+        wx:key="id"
+        data-index="{{item.realIndex}}"
+        bindtap="onEditCategory"
+      >
+        <view class="cat-icon" style="background:{{typeColor}}">{{item.icon}}</view>
+        <text class="cat-name">{{item.id}}</text>
+        <text class="cat-arrow">›</text>
+      </view>
+      <view class="empty-tip" wx:if="{{!visibleList.length}}">{{keyword ? '没有匹配的类别' : '暂无类别，点击底部添加'}}</view>
+    </view>
+  </view>
+
+  <view class="bottom-bar">
+    <view class="add-category" bindtap="onAddCategory"><text class="plus">＋</text> 添加类别</view>
+  </view>
+
+  <!-- 新增 / 编辑类别弹窗 -->
+  <view class="modal-mask" wx:if="{{showEditor}}" bindtap="onCloseEditor"></view>
+  <view class="editor" wx:if="{{showEditor}}">
+    <view class="editor-head">
+      <text class="editor-title">{{editingIndex >= 0 ? '编辑类别' : '添加类别'}}</text>
+      <view class="editor-close" bindtap="onCloseEditor">✕</view>
+    </view>
+    <view class="editor-body">
+      <view class="field-label">类别名称</view>
+      <input
+        class="name-input {{editingBuiltin ? 'disabled' : ''}}"
+        placeholder="请输入类别名称"
+        placeholder-class="name-ph"
+        value="{{draftName}}"
+        maxlength="10"
+        disabled="{{editingBuiltin}}"
+        bindinput="onDraftName"
+      />
+      <view class="field-label">图标</view>
+      <view class="icon-grid">
+        <view
+          class="icon-option {{draftIcon === item ? 'active' : ''}}"
+          wx:for="{{iconOptions}}"
+          wx:key="*this"
+          data-icon="{{item}}"
+          bindtap="onPickIcon"
+        >{{item}}</view>
+      </view>
+      <view class="field-label">颜色</view>
+      <view class="color-row">
+        <view
+          class="color-dot {{draftColor === item ? 'active' : ''}}"
+          wx:for="{{colorOptions}}"
+          wx:key="*this"
+          data-color="{{item}}"
+          style="background:{{item}}"
+          bindtap="onPickColor"
+        ></view>
+      </view>
+      <view class="editor-error" wx:if="{{editorError}}">{{editorError}}</view>
+    </view>
+    <view class="editor-actions">
+      <view class="btn-delete" wx:if="{{editingIndex >= 0 && !editingBuiltin}}" bindtap="onDeleteCategory">删除</view>
+      <view class="btn-confirm" bindtap="onConfirmCategory">保存</view>
+    </view>
+  </view>
+</view>

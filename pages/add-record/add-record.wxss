@@ -122,6 +122,7 @@
   transition: opacity 0.15s;
 }
 .category-item.active .category-icon { opacity: 1; }
+.category-item.all-item .category-icon { background: #eef0f5 !important; color: #9aa0ac; font-size: 30rpx; opacity: 1; }
 .category-label { margin-top: 12rpx; font-size: 23rpx; color: #8b93a1; }
 .category-item.active .category-label { color: var(--ink); font-weight: 500; }
 

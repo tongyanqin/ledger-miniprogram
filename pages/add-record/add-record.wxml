@@ -31,10 +31,11 @@
 
     <view class="category-grid" wx:if="{{!isPairType}}">
       <view
-        class="category-item {{category === item.id ? 'active' : ''}}"
+        class="category-item {{category === item.id ? 'active' : ''}} {{item.isAll ? 'all-item' : ''}}"
         wx:for="{{categories}}"
         wx:key="id"
         data-name="{{item.id}}"
+        data-all="{{item.isAll ? 'true' : ''}}"
         bindtap="onCategoryTap"
       >
         <view class="category-icon" style="background:{{item.color}}">{{item.icon}}</view>

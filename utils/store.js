@@ -8,8 +8,48 @@ const PLANS_KEY = 'mini-ledger-plans-v1';
 const SEEDED_KEY = 'mini-ledger-seeded-v2';
 const LAST_OPTIONS_KEY = 'mini-ledger-last-options-v1';
 const MY_SERVICES_KEY = 'mini-ledger-my-services-v1';
+const CATEGORIES_KEY = 'mini-ledger-categories-v1';
 
 const TYPES = ['expense', 'income', 'transfer', 'loan'];
+
+// 默认分类：收入与支出可自定义管理，转账/借贷保持固定分类
+const DEFAULT_CATEGORIES = {
+  income: [
+    { id: '其他', icon: '¥', color: '#ff8a4c' },
+    { id: '利息', icon: '¥', color: '#ff8a4c' },
+    { id: '公积金', icon: '⌂', color: '#ff8a4c' },
+    { id: '工资薪水', icon: '¥', color: '#ff8a4c' },
+    { id: '红包', icon: '⊕', color: '#ff8a4c' },
+    { id: '退税', icon: '↩', color: '#ff8a4c' },
+    { id: '养老金', icon: '◷', color: '#ff8a4c' },
+    { id: '学生收款', icon: '◈', color: '#ff8a4c' }
+  ],
+  expense: [
+    { id: '餐饮', icon: '♨', color: '#3fbf9f' },
+    { id: '交通', icon: '➤', color: '#3fbf9f' },
+    { id: '购物', icon: '◇', color: '#3fbf9f' },
+    { id: '居家', icon: '⌂', color: '#3fbf9f' },
+    { id: '娱乐', icon: '◐', color: '#3fbf9f' },
+    { id: '医疗', icon: '✚', color: '#3fbf9f' },
+    { id: '学习', icon: '▤', color: '#3fbf9f' },
+    { id: '其他', icon: '⊙', color: '#3fbf9f' }
+  ],
+  transfer: [
+    { id: '转账', icon: '⊖', color: '#6a7fc0' },
+    { id: '投资', icon: '↗', color: '#6a7fc0' },
+    { id: '赎回', icon: '↩', color: '#6a7fc0' },
+    { id: '存钱', icon: '¥', color: '#6a7fc0' },
+    { id: '取钱', icon: '¥', color: '#6a7fc0' }
+  ],
+  loan: [
+    { id: '借入', icon: '¥', color: '#6a7fc0' },
+    { id: '借出', icon: '¥', color: '#6a7fc0' },
+    { id: '还款', icon: '↩', color: '#6a7fc0' },
+    { id: '收款', icon: '¥', color: '#6a7fc0' }
+  ]
+};
+
+const MANAGEABLE_CATEGORY_TYPES = ['income', 'expense'];
 
 // 账户类型（新增账户时选择）
 const ACCOUNT_GROUPS = [
@@ -148,6 +188,7 @@ function createLocalRecordStore() {
         wx.removeStorageSync(PLANS_KEY);
         wx.removeStorageSync(MY_SERVICES_KEY);
         wx.removeStorageSync(LAST_OPTIONS_KEY);
+        wx.removeStorageSync(CATEGORIES_KEY);
         // 写入空集合并标记已初始化，避免重新编译后再次灌入演示数据
         writeRecords([]);
         writeAccountItems([]);
@@ -179,6 +220,33 @@ function createLocalRecordStore() {
           writePlans(buildDemoPlans());
         }
         return { data: true, error: null };
+      });
+    },
+
+    // ---------- 分类管理 ----------
+    getCategories() {
+      return safely(() => ({ data: readCategories(), error: null }));
+    },
+
+    setCategories(all) {
+      return safely(() => {
+        const current = readCategories();
+        const src = isPlainObject(all) ? all : {};
+        MANAGEABLE_CATEGORY_TYPES.forEach(type => {
+          if (Array.isArray(src[type])) current[type] = normalizeCategoryList(src[type], type);
+        });
+        wx.setStorageSync(CATEGORIES_KEY, current);
+        return { data: current, error: null };
+      });
+    },
+
+    resetCategories(type) {
+      return safely(() => {
+        const current = readCategories();
+        const types = type && MANAGEABLE_CATEGORY_TYPES.indexOf(type) >= 0 ? [type] : MANAGEABLE_CATEGORY_TYPES;
+        types.forEach(t => { current[t] = cloneDefaultCategories(t); });
+        wx.setStorageSync(CATEGORIES_KEY, current);
+        return { data: current, error: null };
       });
     },
 
@@ -622,6 +690,42 @@ function writePlans(plans) {
   wx.setStorageSync(PLANS_KEY, plans);
 }
 
+function cloneDefaultCategories(type) {
+  return (DEFAULT_CATEGORIES[type] || []).map(item => Object.assign({}, item, {
+    builtin: item.id === '其他'
+  }));
+}
+
+function normalizeCategoryList(list, type) {
+  const baseColor = DEFAULT_CATEGORIES[type] && DEFAULT_CATEGORIES[type][0]
+    ? DEFAULT_CATEGORIES[type][0].color : '#3fbf9f';
+  const seen = {};
+  const out = [];
+  (Array.isArray(list) ? list : []).forEach(item => {
+    const name = normalizeText(typeof item === 'string' ? item : (item && item.id), 10);
+    if (!name || name === '全部' || seen[name]) return;
+    seen[name] = true;
+    const icon = normalizeText(item && item.icon, 4) || '⊙';
+    const color = item && /^#[0-9a-fA-F]{6}$/.test(item.color) ? item.color : baseColor;
+    out.push({ id: name, icon, color, builtin: name === '其他' });
+  });
+  if (!seen['其他']) out.push({ id: '其他', icon: '⊙', color: baseColor, builtin: true });
+  return out.slice(0, 60);
+}
+
+function readCategories() {
+  const stored = wx.getStorageSync(CATEGORIES_KEY);
+  const out = {};
+  TYPES.forEach(type => {
+    if (MANAGEABLE_CATEGORY_TYPES.indexOf(type) >= 0 && isPlainObject(stored) && Array.isArray(stored[type])) {
+      out[type] = normalizeCategoryList(stored[type], type);
+    } else {
+      out[type] = cloneDefaultCategories(type);
+    }
+  });
+  return out;
+}
+
 // 将 remindDate + remindTime 转成毫秒时间戳用于范围统计
 function dateTimeToMs(dateText, timeText) {
   const parts = typeof dateText === 'string' ? dateText.split('-') : [];
@@ -846,6 +950,8 @@ function buildDemoPlans() {
 module.exports = {
   createLocalRecordStore,
   ACCOUNT_GROUPS,
+  DEFAULT_CATEGORIES,
+  MANAGEABLE_CATEGORY_TYPES,
   formatMoney(cents) {
     return (Number(cents || 0) / 100).toFixed(2);
   },

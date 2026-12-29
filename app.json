@@ -11,7 +11,8 @@
     "pages/account-detail/account-detail",
     "pages/add-plan/add-plan",
     "pages/services/services",
-    "pages/record-detail/record-detail"
+    "pages/record-detail/record-detail",
+    "pages/category-manage/category-manage"
   ],
   "window": {
     "navigationStyle": "custom",

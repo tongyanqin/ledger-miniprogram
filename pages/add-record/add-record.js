@@ -1,43 +1,15 @@
 const store = require('../../utils/store');
 const recordStore = store.createLocalRecordStore();
 
-const CATEGORIES = {
-  income: [
-    { id: '其他', icon: '⊙', color: '#ff8a4c' },
-    { id: '利息', icon: '¥', color: '#7b8494' },
-    { id: '公积金', icon: '⌂', color: '#7b8494' },
-    { id: '工资薪水', icon: '¥', color: '#7b8494' },
-    { id: '红包', icon: '⊕', color: '#7b8494' },
-    { id: '退税', icon: '↩', color: '#7b8494' },
-    { id: '养老金', icon: '◷', color: '#7b8494' },
-    { id: '学生收款', icon: '◈', color: '#7b8494' },
-    { id: '全部', icon: '⊞', color: '#7b8494' }
-  ],
-  expense: [
-    { id: '餐饮', icon: '♨', color: '#ff8a4c' },
-    { id: '交通', icon: '➤', color: '#7b8494' },
-    { id: '购物', icon: '◇', color: '#7b8494' },
-    { id: '居家', icon: '⌂', color: '#7b8494' },
-    { id: '娱乐', icon: '◐', color: '#7b8494' },
-    { id: '医疗', icon: '✚', color: '#7b8494' },
-    { id: '学习', icon: '▤', color: '#7b8494' },
-    { id: '其他', icon: '⊙', color: '#7b8494' },
-    { id: '全部', icon: '⊞', color: '#7b8494' }
-  ],
-  transfer: [
-    { id: '转账', icon: '⊖', color: '#6a7fc0' },
-    { id: '投资', icon: '↗', color: '#6a7fc0' },
-    { id: '赎回', icon: '↩', color: '#6a7fc0' },
-    { id: '存钱', icon: '¥', color: '#6a7fc0' },
-    { id: '取钱', icon: '¥', color: '#6a7fc0' }
-  ],
-  loan: [
-    { id: '借入', icon: '¥', color: '#6a7fc0' },
-    { id: '借出', icon: '¥', color: '#6a7fc0' },
-    { id: '还款', icon: '↩', color: '#6a7fc0' },
-    { id: '收款', icon: '¥', color: '#6a7fc0' }
-  ]
-};
+const ALL_CATEGORY = { id: '全部', icon: '···', color: '#7b8494', isAll: true };
+
+function categoriesFor(type, all) {
+  if (type === 'income' || type === 'expense') {
+    const custom = all && Array.isArray(all[type]) && all[type].length ? all[type] : store.DEFAULT_CATEGORIES[type];
+    return custom.map(item => Object.assign({}, item)).concat([Object.assign({}, ALL_CATEGORY)]);
+  }
+  return (store.DEFAULT_CATEGORIES[type] || []).map(item => Object.assign({}, item));
+}
 
 const TYPE_TABS = [
   { id: 'income', label: '收入' },
@@ -98,7 +70,7 @@ Page({
     this._presetAccountName = options && options.accountName ? decodeURIComponent(options.accountName) : '';
     this.setData({
       statusBarHeight: app.globalData.statusBarHeight || 20,
-      categories: CATEGORIES.income,
+      categories: categoriesFor('income', null),
       date: (options && options.date) || store.todayText(),
       time: store.nowTimeText(),
       accountId: this._presetAccountId,
@@ -112,7 +84,20 @@ Page({
   },
 
   onShow() {
-    this.loadAccounts();
+    const firstShow = !this._shownOnce;
+    this._shownOnce = true;
+    this.loadAccounts(firstShow).then(() => this.loadCategories());
+  },
+
+  // 从数据层刷新分类（类别管理页修改后返回即生效）
+  loadCategories() {
+    return recordStore.getCategories().then(result => {
+      this._categories = result.data || null;
+      const list = categoriesFor(this.data.formType, this._categories);
+      const patch = { categories: list };
+      if (!list.some(item => item.id === this.data.category)) patch.category = list[0].id;
+      this.setData(patch);
+    });
   },
 
   // 记录当前选项，供下次进入记账页自动恢复
@@ -139,10 +124,15 @@ Page({
   },
 
   // ---------- 账户选择与选项记忆 ----------
-  loadAccounts() {
-    return Promise.all([recordStore.getAccountList(), recordStore.getLastOptions()]).then(values => {
+  loadAccounts(restoreOptions) {
+    return Promise.all([
+      recordStore.getAccountList(),
+      recordStore.getLastOptions(),
+      recordStore.getCategories()
+    ]).then(values => {
       const result = values[0];
       const saved = values[1].data || null;
+      this._categories = values[2].data || null;
       const list = (Array.isArray(result.data) ? result.data : []).map(item => Object.assign({}, item, {
         balanceFmt: store.formatMoney(Math.abs(item.balance || 0))
       }));
@@ -160,10 +150,10 @@ Page({
       });
       const patch = { accountList: list, favoriteAccounts, groupedAccounts, filteredAccounts: list };
 
-      if (!this.data.editingId) {
+      if (!this.data.editingId && restoreOptions) {
         this._categoryMemory = saved && saved.categoriesByType ? Object.assign({}, saved.categoriesByType) : {};
         const savedType = saved && TYPE_TABS.some(t => t.id === saved.formType) ? saved.formType : 'income';
-        const categories = CATEGORIES[savedType] || CATEGORIES.income;
+        const categories = categoriesFor(savedType, this._categories);
         const rememberedCategory = this._categoryMemory[savedType];
         patch.formType = savedType;
         patch.isPairType = savedType === 'transfer' || savedType === 'loan';
@@ -319,7 +309,7 @@ Page({
       const target = result.data.filter(item => item.id === id)[0];
       if (!target) return;
       const formType = target.type || 'expense';
-      const categories = CATEGORIES[formType] || CATEGORIES.expense;
+      const categories = categoriesFor(formType, this._categories);
       const pairPatch = formType === 'transfer'
         ? {
           fromName: target.account || '',
@@ -350,7 +340,7 @@ Page({
 
   onTypeTap(event) {
     const type = event.currentTarget.dataset.type;
-    const categories = CATEGORIES[type] || CATEGORIES.expense;
+    const categories = categoriesFor(type, this._categories);
     const rememberedCategory = (this._categoryMemory || {})[type];
     this.setData({
       formType: type,
@@ -363,7 +353,12 @@ Page({
   },
 
   onCategoryTap(event) {
-    this.setData({ category: event.currentTarget.dataset.name, formError: '' }, () => this._remember());
+    const dataset = event.currentTarget.dataset;
+    if (dataset.all === 'true' || dataset.name === '全部') {
+      wx.navigateTo({ url: '/pages/category-manage/category-manage?type=' + this.data.formType });
+      return;
+    }
+    this.setData({ category: dataset.name, formError: '' }, () => this._remember());
   },
 
   onKeyTap(event) {
