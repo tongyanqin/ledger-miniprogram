@@ -2,9 +2,15 @@
 .header { background: #ffffff; }
 .nav { display: flex; align-items: center; justify-content: space-between; height: 88rpx; padding: 0 32rpx; }
 .title { font-size: 32rpx; font-weight: 600; color: var(--ink); }
-.nav-act { font-size: 30rpx; width: 100rpx; }
-.nav-act.cancel { color: #ff8a3d; text-align: left; }
-.nav-act.save { color: #ff8a3d; text-align: right; }
+.nav-act { font-size: 30rpx; display: flex; align-items: center; height: 88rpx; }
+.nav-act.cancel { color: #ff8a3d; min-width: 100rpx; justify-content: flex-start; }
+.nav-act.save {
+  color: #ff8a3d;
+  min-width: 120rpx;
+  justify-content: flex-end;
+  padding-left: 24rpx;
+  box-sizing: border-box;
+}
 
 .content { padding: 24rpx 28rpx 0; }
 

@@ -8,6 +8,7 @@ function toSlash(dateText) {
 Page({
   data: {
     statusBarHeight: 20,
+    navRightPad: 96,
     editingId: '',
     desc: '',
     kind: 'expense', // expense=应付, income=应收
@@ -26,8 +27,17 @@ Page({
     const opts = options || {};
     const today = store.todayText();
     const nowTime = store.nowTimeText();
+    let navRightPad = 96;
+    try {
+      const cap = wx.getMenuButtonBoundingClientRect && wx.getMenuButtonBoundingClientRect();
+      const info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
+      if (cap && info && info.windowWidth) {
+        navRightPad = Math.max(96, Math.ceil(info.windowWidth - cap.left + 16));
+      }
+    } catch (e) {}
     this.setData({
       statusBarHeight: app.globalData.statusBarHeight || 20,
+      navRightPad,
       remindDate: today,
       remindDateText: toSlash(today),
       remindTime: nowTime,

@@ -3,7 +3,7 @@
     <view class="nav">
       <view class="nav-act cancel" bindtap="onCancel">取消</view>
       <text class="title">{{editingId ? '编辑计划' : '添加计划'}}</text>
-      <view class="nav-act save" bindtap="onSave">保存</view>
+      <view class="nav-act save" style="margin-right:{{navRightPad}}px" bindtap="onSave">保存</view>
     </view>
   </view>
 
