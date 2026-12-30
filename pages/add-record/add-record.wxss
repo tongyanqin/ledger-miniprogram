@@ -101,6 +101,9 @@
   background: #ffffff;
   display: flex;
   flex-wrap: wrap;
+  max-height: 500rpx;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
 .category-item {
   width: 25%;

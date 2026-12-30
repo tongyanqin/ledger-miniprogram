@@ -78,7 +78,7 @@
 }
 .more-item { padding: 22rpx 28rpx; font-size: 28rpx; color: #333844; }
 
-.content { flex: 1; padding: 24rpx 26rpx 0; }
+.content { flex: 1; padding: 24rpx 26rpx 140rpx; }
 .list-card {
   background: #ffffff;
   border-radius: 22rpx;

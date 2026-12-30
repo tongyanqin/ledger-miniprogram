@@ -22,7 +22,17 @@ const DEFAULT_CATEGORIES = {
     { id: '红包', icon: '⊕', color: '#ff8a4c' },
     { id: '退税', icon: '↩', color: '#ff8a4c' },
     { id: '养老金', icon: '◷', color: '#ff8a4c' },
-    { id: '学生收款', icon: '◈', color: '#ff8a4c' }
+    { id: '学生收款', icon: '◈', color: '#ff8a4c' },
+    // 设计稿预置的更多收入类别
+    { id: '兼职外快', icon: '◷', color: '#ff8a4c' },
+    { id: '营业收入', icon: '◈', color: '#ff8a4c' },
+    { id: '销售款', icon: '◇', color: '#ff8a4c' },
+    { id: '退款返款', icon: '↩', color: '#ff8a4c' },
+    { id: '报销款', icon: '▤', color: '#ff8a4c' },
+    { id: '福利补贴', icon: '⊕', color: '#ff8a4c' },
+    { id: '余额宝', icon: '¥', color: '#ff8a4c' },
+    { id: '应收款', icon: '↗', color: '#ff8a4c' },
+    { id: '生活费', icon: '☕', color: '#ff8a4c' }
   ],
   expense: [
     { id: '餐饮', icon: '♨', color: '#3fbf9f' },
@@ -32,7 +42,27 @@ const DEFAULT_CATEGORIES = {
     { id: '娱乐', icon: '◐', color: '#3fbf9f' },
     { id: '医疗', icon: '✚', color: '#3fbf9f' },
     { id: '学习', icon: '▤', color: '#3fbf9f' },
-    { id: '其他', icon: '⊙', color: '#3fbf9f' }
+    { id: '其他', icon: '⊙', color: '#3fbf9f' },
+    // 设计稿类别管理页与记账网格中的更多支出类别
+    { id: '医教', icon: '✚', color: '#3fbf9f' },
+    { id: '投资', icon: '↗', color: '#3fbf9f' },
+    { id: '人情', icon: '⊕', color: '#3fbf9f' },
+    { id: '生意', icon: '◈', color: '#3fbf9f' },
+    { id: '晚餐', icon: '♨', color: '#3fbf9f' },
+    { id: '养老金', icon: '◷', color: '#3fbf9f' },
+    { id: '消费保险', icon: '★', color: '#3fbf9f' },
+    { id: '孝敬', icon: '☺', color: '#3fbf9f' },
+    { id: '自行车', icon: '➤', color: '#3fbf9f' },
+    { id: '医疗药品', icon: '✚', color: '#3fbf9f' },
+    { id: '家庭生活费', icon: '⌂', color: '#3fbf9f' },
+    { id: '住院费', icon: '✚', color: '#3fbf9f' },
+    { id: '爸妈看病', icon: '☺', color: '#3fbf9f' },
+    { id: '保险', icon: '⊕', color: '#3fbf9f' },
+    { id: '网游电玩', icon: '◐', color: '#3fbf9f' },
+    { id: '停车费', icon: '▤', color: '#3fbf9f' },
+    { id: '过路过桥', icon: '➤', color: '#3fbf9f' },
+    { id: '生活费', icon: '☕', color: '#3fbf9f' },
+    { id: '税费手续费', icon: '¥', color: '#3fbf9f' }
   ],
   transfer: [
     { id: '转账', icon: '⊖', color: '#6a7fc0' },
